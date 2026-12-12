@@ -221,3 +221,8 @@ The header comment in app.js has the stage table (stage number → screen → CO
 - All words, niqqud, the task sentences and recordings are Claude's proposal - **owner has not approved them** (check by ear: שמשיה, אבטיח, דלי (Gemini Leda, "דְּלִי" with sheva), עפיפון, קרטיב, and the house sentence "על המיטה" (t_5, plain-text gTTS)). "סירה" and "ענבים" reuse the approved stage recordings.
 - Owner approved by ear (12.12.2026): דלי (w_bucket, Leda), the sentence "השכיבו את הילד על המיטה" (t_5), קרטיב (w_popsicle, Leda, stress on the first syllable).
 - "מיטה" (w_bed, current recording = option 0) approved by the owner 12.12.2026; nothing open on recordings except the rest of Claude's unapproved proposals above.
+
+## Release 1.6 (12.12.2026, owner: "publish in Google and Apple")
+- Contents: stages 24 (חדר בבית) + 25 (בחוף הים) = dolls house + beach, stage 13 (order the sentence) removed (shown numbers keep a gap; saved keys untouched), small grey stage numbers. Cake/room stages never shipped.
+- Android 1.6, versionCode 59, uploaded to production with `upload-production.mjs` (ANDROID_VERSION_CODE=59 ANDROID_VERSION_NAME=1.6, bundleRelease). Next versionCode > 59.
+- iOS 1.6: branch `release-1.6` (pushed, not main), Codemagic build -> ASC build 23, version id 4f56c988-d001-41b3-a14a-124472e76f12 submitted to App Review (WAITING_FOR_REVIEW). Scripts tools/asc-create-1.6.mjs, asc-attach-1.6.mjs, asc-submit-1.6.mjs (local). Next iOS version >= 1.7.
