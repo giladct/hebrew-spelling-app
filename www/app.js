@@ -565,7 +565,7 @@ const DUAL_WORD_PUZZLES = [
 //   9     syllableMatchScreen  first syllable varies                    8
 //   10    dualWordScreen       two words                                9
 //   11-12 camelScreen          hear a word, pick it (CAMEL_STAGES)      10, 11
-//   13    sentenceScreen       order a 3-word sentence                  12
+//   13    (removed 12.12.2026: order the sentence; stage numbers 13 is skipped, saved keys unchanged)
 //   14-15 memScreen            memory word<->picture (MEM_STAGES)       13, 16
 //   16-17 xwScreen             syllable crossword (CROSSWORD_STAGES)    14, 15
 //   18    puzzleScreen         picture puzzle (PUZZLE_STAGES)           17
@@ -573,6 +573,8 @@ const DUAL_WORD_PUZZLES = [
 //   19-20 dollScreen           dress the doll (DOLL_STAGES)             18, 19
 //   21-22 gameScreen           road signs / flags from syllables        20, 21
 //                              (SIGN_SYLLABLE_STAGES, customSet)
+//   24    houseScreen          dolls house + reading tasks (HOUSE_STAGE, www/house/index.html)  16
+//   25    houseScreen          beach room, same engine (BEACH_STAGE, www/house/beach.html)      17
 //   Home-screen sections: STAGE_GROUPS (by shown number).
 //   COMPLETED_KEY entries are stored in users' devices, so never renumber them; renumbering the shown
 //   stage number (stageOffset) is safe. Adding a level to LEVELS would shift every LEVELS.length-based
@@ -758,7 +760,6 @@ function buildStageCards() {
   CAMEL_STAGES.forEach(cfg => {
     makeStageCard(L + cfg.stageOffset, L + cfg.completedOffset, cfg.icon, cfg.color, cfg.title, () => startCamel(cfg), completed);
   });
-  makeStageCard(L + 6, L + 5, '📝', '#2f8f83', 'סַדְּרוּ אֶת הַמִּשְׁפָּט', startSentences, completed);
   MEM_STAGES.forEach(cfg => {
     makeStageCard(L + cfg.stageOffset, L + cfg.completedOffset, cfg.icon, cfg.color, cfg.title, () => startMemory(cfg), completed);
   });
@@ -774,6 +775,8 @@ function buildStageCards() {
   SIGN_SYLLABLE_STAGES.forEach(cfg => {
     makeStageCard(L + cfg.stageOffset, L + cfg.completedOffset, cfg.icon, cfg.color, cfg.title, () => startSignWords(cfg), completed);
   });
+  makeStageCard(L + HOUSE_STAGE.stageOffset, L + HOUSE_STAGE.completedOffset, HOUSE_STAGE.icon, HOUSE_STAGE.color, HOUSE_STAGE.title, () => startHouse('house'), completed);
+  makeStageCard(L + BEACH_STAGE.stageOffset, L + BEACH_STAGE.completedOffset, BEACH_STAGE.icon, BEACH_STAGE.color, BEACH_STAGE.title, () => startHouse('beach'), completed);
   groupStageCards();
 }
 
@@ -784,12 +787,12 @@ const STAGE_GROUPS = [
   { icon: '🧩', title: 'מרכיבים מילה',    color: '#2f6fb3', stages: [1, 2, 3, 4, 5, 6, 7] },
   { icon: '🔗', title: 'משלימים הברה',    color: '#8e44ad', stages: [8, 9, 10] },
   { icon: '🐪', title: 'הגמל והאואזיס',   color: '#c9892b', stages: [11, 12] },
-  { icon: '📝', title: 'מסדרים משפט',     color: '#2f8f83', stages: [13] },
   { icon: '🃏', title: 'משחק זיכרון',     color: '#7d3c98', stages: [14, 15] },
   { icon: '🔠', title: 'תשחץ',            color: '#16a085', stages: [16, 17] },
   { icon: '🖼️', title: 'פאזל',            color: '#d35400', stages: [18, 23] },
   { icon: '👗', title: 'מלבישים בובה',    color: '#d6529a', stages: [19, 20] },
   { icon: '🚦', title: 'תמרורים ודגלים',  color: '#c0392b', stages: [21, 22] },
+  { icon: '🧸', title: 'בית בובות',        color: '#d9822b', stages: [24, 25] },
 ];
 
 function groupStageCards() {
@@ -1329,7 +1332,7 @@ function getAudioCtx() {
 const INSTRUCTION_AUDIO = {
   1: 'instr_01', 2: 'instr_01', 3: 'instr_01', 4: 'instr_01', 5: 'instr_01', 6: 'instr_01',
   7: 'instr_07', 8: 'instr_08', 9: 'instr_09', 10: 'instr_10', 11: 'instr_11', 12: 'instr_11',
-  13: 'instr_13', 14: 'instr_14', 15: 'instr_14', 16: 'instr_16', 17: 'instr_16', 18: 'instr_18',
+  14: 'instr_14', 15: 'instr_14', 16: 'instr_16', 17: 'instr_16', 18: 'instr_18',
   19: 'instr_19', 20: 'instr_19', 21: 'instr_21', 22: 'instr_22', 23: 'instr_18',
 };
 let currentStageNum = 0;   // stage number the child sees; set when a stage is entered (card tap)
@@ -2110,151 +2113,6 @@ window.addEventListener('resize', () => {
   camelWalkerEl.style.right = camelRightPx(camelStep) + 'px';
   void camelWalkerEl.offsetWidth;
   camelWalkerEl.style.transition = '';
-});
-
-// ---- Stage 13: order the sentence (3 words) ----
-// Audio: audio/<word>.mp3 for each word and audio/<w1>_<w2>_<w3>.mp3 for the sentence
-// (see generate_sentence_audio.py).
-const SENTENCES = [
-  { words: ['סַבָּא', 'אוֹכֵל', 'תַּפּוּחַ'], pic: '👴🍎' },
-  { words: ['אִמָּא', 'אוֹפָה', 'עוּגָה'], pic: '👩🎂' },
-  { words: ['הַיֶּלֶד', 'קוֹרֵא', 'סֵפֶר'], pic: '👦📖' },
-  { words: ['הַכֶּלֶב', 'אוֹכֵל', 'עֶצֶם'], pic: '🐕🦴' },
-  { words: ['הַגָּמָל', 'שׁוֹתֶה', 'מַיִם'], pic: '🐪💧' },
-  { words: ['הַצִּפּוֹר', 'שָׁרָה', 'שִׁיר'], pic: '🐦🎵' },
-  { words: ['הַיַּלְדָּה', 'אוֹכֶלֶת', 'פִּיצָה'], pic: '👧🍕' },
-  { words: ['אַבָּא', 'פּוֹתֵחַ', 'חַלּוֹן'], pic: '👨🪟' },
-  { words: ['הַיֶּלֶד', 'שׁוֹתֶה', 'חָלָב'], pic: '👦🥛' },
-  { words: ['הַנָּמֵר', 'רָץ', 'מַהֵר'], pic: '🐆💨' },
-];
-
-const sentenceScreen = document.getElementById('sentenceScreen');
-const sentHomeBtn = document.getElementById('sentHomeBtn');
-const sentTitleEl = document.getElementById('sentTitle');
-const sentPicEl = document.getElementById('sentPic');
-const sentSlotsEl = document.getElementById('sentSlots');
-const sentTrayEl = document.getElementById('sentTray');
-const sentFeedbackEl = document.getElementById('sentFeedback');
-const sentNextBtn = document.getElementById('sentNextBtn');
-
-let sentOrder = [];     // shuffled indices into SENTENCES
-let sentPos = 0;        // position in sentOrder
-let sentCur = null;     // current SENTENCES entry
-let sentSlots = [];     // per slot: word or null
-let sentLocked = [];    // per slot: true once the word is correct
-let sentTray = [];      // words still below the slots
-let sentTimer = null;
-let sentDone = false;
-
-function speakSentence(words) {
-  playAudioFile('audio/' + words.join('_') + '.mp3', () => speak(words.join(' ')));
-}
-
-function startSentences() {
-  clearTimeout(sentTimer);
-  sentOrder = shuffle(SENTENCES.map((_, i) => i));
-  sentPos = 0;
-  showScreen(sentenceScreen);
-  sentLoad();
-}
-
-function sentLoad() {
-  sentCur = SENTENCES[sentOrder[sentPos]];
-  sentSlots = sentCur.words.map(() => null);
-  sentLocked = sentCur.words.map(() => false);
-  sentDone = false;
-  sentNextBtn.classList.add('hidden');
-  sentFeedbackEl.textContent = '';
-  sentPicEl.textContent = sentCur.pic;
-  sentTitleEl.innerHTML = `סַדְּרוּ אֶת הַמִּשְׁפָּט<br><span class="stageProgress">שלב ${LEVELS.length + 6} - מִשְׁפָּט ${sentPos + 1} מִתּוֹךְ ${sentOrder.length}</span>`;
-  // shuffled tray, never already in the right order
-  let tray = shuffle(sentCur.words);
-  while (tray.every((w, i) => w === sentCur.words[i])) tray = shuffle(sentCur.words);
-  sentTray = tray;
-  sentRender();
-}
-
-
-function sentRender() {
-  sentSlotsEl.innerHTML = '';
-  sentSlots.forEach((word, i) => {
-    const slot = document.createElement('div');
-    slot.className = 'sentSlot' + (word ? ' filled' : '');
-    if (word) {
-      const chip = document.createElement('button');
-      chip.className = 'sentChip' + (sentLocked[i] ? ' ok' : '');
-      chip.textContent = word;
-      chip.addEventListener('click', () => {
-        if (sentLocked[i] || sentDone) { speakAudio(word); return; }
-        sentSlots[i] = null;
-        sentTray.push(word);
-        sentRender();
-      });
-      slot.appendChild(chip);
-    }
-    sentSlotsEl.appendChild(slot);
-  });
-  sentTrayEl.innerHTML = '';
-  sentTray.forEach(word => {
-    const chip = document.createElement('button');
-    chip.className = 'sentChip';
-    chip.textContent = word;
-    chip.addEventListener('click', () => sentPlace(word));
-    sentTrayEl.appendChild(chip);
-  });
-}
-
-function sentPlace(word) {
-  if (sentDone) return;
-  const i = sentSlots.indexOf(null);
-  if (i === -1) return;
-  sentSlots[i] = word;
-  sentTray.splice(sentTray.indexOf(word), 1);
-  speakAudio(word);
-  sentRender();
-  if (sentSlots.every(w => w !== null)) sentCheck();
-}
-
-function sentCheck() {
-  const wrong = [];
-  sentSlots.forEach((w, i) => { if (w !== sentCur.words[i]) wrong.push(i); });
-  if (wrong.length === 0) {
-    sentDone = true;
-    sentSlots.forEach((_, i) => { sentLocked[i] = true; });
-    sentRender();
-    sentSlotsEl.querySelectorAll('.sentSlot').forEach(sparkle);
-    playSuccess();
-    sentFeedbackEl.textContent = randomPraise() + '!';
-    sentTimer = setTimeout(() => speakSentence(sentCur.words), 500);
-    const last = sentPos === sentOrder.length - 1;
-    if (last) {
-      markLevelComplete(LEVELS.length + 5);
-      showConfetti();
-      sentNextBtn.textContent = 'חֲזָרָה לַבַּיִת ←';
-    } else {
-      sentNextBtn.textContent = 'הַבָּא ←';
-    }
-    sentNextBtn.classList.remove('hidden');
-    return;
-  }
-  playError();
-  sentFeedbackEl.textContent = '';
-  sentSlots.forEach((_, i) => { if (!wrong.includes(i)) sentLocked[i] = true; });
-  sentRender();
-  const chips = sentSlotsEl.querySelectorAll('.sentChip');
-  wrong.forEach(i => chips[i].classList.add('bad'));
-  sentTimer = setTimeout(() => {
-    wrong.forEach(i => { sentTray.push(sentSlots[i]); sentSlots[i] = null; });
-    sentRender();
-  }, 800);
-}
-
-sentHomeBtn.addEventListener('click', () => { clearTimeout(sentTimer); showHome(); });
-sentNextBtn.addEventListener('click', () => {
-  clearTimeout(sentTimer);
-  if (sentPos === sentOrder.length - 1) { showHome(); return; }
-  sentPos++;
-  sentLoad();
 });
 
 // ---- Stages 14-15: memory game (written word <-> picture) ----
@@ -3156,6 +3014,30 @@ dollDoneBtn.addEventListener('click', showHome);
 dollHomeBtn.addEventListener('click', showHome);
 dollSpeakBtn.addEventListener('click', () => {
   if (dollPhase !== 'done') speakWord({ name: dollKit().items[dollKinds[dollRound]].name });
+});
+
+// ---- Stages 24-25: dolls house and beach room, both with reading tasks (owner's request 12.12.2026; sketch in sketches/house, built by its build.py) ----
+// Each game is a standalone page (www/house/index.html and www/house/beach.html, shared audio in www/house/audio) shown in a full-screen iframe so
+// its names never clash with app.js. The child drags things, food and family figures into the room and gets reading tasks at the bottom
+// ("שִׂימוּ אֶת הַכַּדּוּר עַל הַמַּדָּף", "תְּנוּ גְּלִידָה לַיֶּלֶד"): doing one gives a star and the next task. The page tells us with postMessage:
+// {house:'home', scene} (its home button) and {house:'star', stars, scene} (a task done). A stage counts as done after HOUSE_DONE_STARS stars.
+// The words, niqqud, task sentences and recordings (gTTS) are Claude's proposal until the owner approves them.
+// House: stageOffset 17 (shown 24), completedOffset 16 (COMPLETED_KEY 23). Beach: stageOffset 18 (shown 25), completedOffset 17 (COMPLETED_KEY 24).
+const HOUSE_STAGE = { stageOffset: 17, completedOffset: 16, title: 'חֶדֶר בַּבַּיִת', icon: '🧸', color: '#d9822b', page: 'house/index.html' };
+const BEACH_STAGE = { stageOffset: 18, completedOffset: 17, title: 'בְּחוֹף הַיָּם', icon: '🏖️', color: '#2a9fd6', page: 'house/beach.html' };
+const HOUSE_DONE_STARS = 3;
+const houseScreen = document.getElementById('houseScreen');
+const houseFrame = document.getElementById('houseFrame');
+function startHouse(scene) {
+  stopInstruction();
+  const page = (scene === 'beach' ? BEACH_STAGE : HOUSE_STAGE).page;
+  if (houseFrame.getAttribute('src') !== page) houseFrame.src = page;
+  showScreen(houseScreen);
+}
+window.addEventListener('message', e => {
+  if (!e.data || !e.data.house) return;
+  if (e.data.house === 'home') showHome();
+  else if (e.data.house === 'star' && e.data.stars >= HOUSE_DONE_STARS) markLevelComplete(LEVELS.length + (e.data.scene === 'beach' ? BEACH_STAGE : HOUSE_STAGE).completedOffset);
 });
 
 // ---- Stages 21-22: road signs and flags (build the name from syllables, like stages 1-7) ----

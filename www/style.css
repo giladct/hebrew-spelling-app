@@ -37,7 +37,7 @@ header {
 header h1 { color: white; margin: 2px 0; }
 header #progress { color: rgba(255,255,255,0.75); }
 header #attemptsEl { color: #ff9a9a; }
-header #smTitle, header #dw10Title, header #camelTitle, header #sentTitle, header #memTitle, header #xwTitle, header #puzzleTitle, header #dollTitle { color: white; }
+header #smTitle, header #dw10Title, header #camelTitle, header #sentTitle, header #memTitle, header #xwTitle, header #puzzleTitle, header #dollTitle, header #cakeTitle, header #roomTitle { color: white; }
 
 #headerTitle {
   flex: 1;
@@ -158,10 +158,9 @@ h1 {
 }
 .stageThumb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .stageNum {
-  position: absolute; top: 6px; right: 6px; min-width: 36px; height: 36px; padding: 0 7px;
-  border-radius: 18px; background: var(--gc, #3a6fa8); color: #fff; font-size: 1.25rem; font-weight: 800; line-height: 1;
-  display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.3); border: 3px solid #fff;
+  position: absolute; bottom: 3px; left: 5px; z-index: 1; font-size: 0.45rem; font-weight: 400; line-height: 1;
+  color: rgba(0,0,0,0.16); background: none; border: 0; box-shadow: none; padding: 0; min-width: 0; height: auto;
+  pointer-events: none;
 }
 .stageStar {
   position: absolute; top: 4px; left: 6px; font-size: 26px; line-height: 1;
@@ -191,7 +190,7 @@ h1 {
 @keyframes stageNowPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
 @media (prefers-reduced-motion: reduce) { .stageCard.now { animation: none; } }
 
-#homeBtn, #smHomeBtn, #dw10HomeBtn, #camelHomeBtn, #sentHomeBtn, #memHomeBtn, #xwHomeBtn, #puzzleHomeBtn, #dollHomeBtn {
+#homeBtn, #smHomeBtn, #dw10HomeBtn, #camelHomeBtn, #sentHomeBtn, #memHomeBtn, #xwHomeBtn, #puzzleHomeBtn, #dollHomeBtn, #cakeHomeBtn, #roomHomeBtn {
   flex-shrink: 0;
   padding: 6px 12px;
   font-size: 0.85em;
@@ -1654,3 +1653,8 @@ main {
 /* Stages 21-22 (road signs, flags) show the picture in the picture box of the stage 1-7 screen */
 #pictureBox img { height: 130px; width: 130px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.25)); pointer-events: none; }
 #pictureBox img.flag { width: 200px; height: 130px; filter: drop-shadow(0 0 1px rgba(0,0,0,0.55)) drop-shadow(0 4px 6px rgba(0,0,0,0.25)); }
+
+/* Stage 26: the dolls house page fills the whole screen */
+#houseScreen { position: fixed; inset: 0; z-index: 40; background: #fff; }
+#houseScreen.hidden { display: none; }
+#houseFrame { width: 100%; height: 100%; border: 0; display: block; }

@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>דוגמה: חוף הים</title>
+<meta name="claude:search" content="A Hebrew children's game demo, full screen on a phone: a beach room, wider than the screen, that the child drags left and right, furniture, decorations and family figures that sit, lie down and hold things, with floating buttons.">
+<style>:root{color-scheme:light}</style>
+<style>
+  :root { --ink: #1e3a5f; --pink: #e84393; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body { background: #d9d3c8; font-family: system-ui, -apple-system, "Segoe UI", "Arial Hebrew", Arial, sans-serif; color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .hidden { display: none !important; }
+  /* the whole game is the screen; everything else floats on top of it */
+  #phone { position: relative; max-width: 480px; height: 100vh; height: 100dvh; margin: 0 auto; overflow: hidden; background: #fff; }
+  #house { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+  #track { position: absolute; left: 0; top: 0; height: 100%; direction: ltr; will-change: transform; }
+  #track svg { display: block; width: 100%; height: 100%; }
+  .deco { cursor: grab; }
+  #grab { display: none !important; }
+  .deco.dragging { filter: drop-shadow(0 6px 6px rgba(0,0,0,.3)); }
+  .binBtn { cursor: pointer; }
+  .floating { position: absolute; z-index: 10; }
+  .fbtn { border: 0; border-radius: 50%; background: rgba(255,255,255,.88); color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,.3); backdrop-filter: blur(4px); }
+  #homeBtn { top: calc(10px + env(safe-area-inset-top)); right: 10px; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 700; }
+  #helpBtn { top: calc(10px + env(safe-area-inset-top)); left: 10px; width: 44px; height: 44px; background: #ffd54a; font-size: 24px; font-weight: 800; }
+  #titleTag { top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: rgba(30,58,95,.78); color: #fff; font-weight: 800; padding: 6px 16px; border-radius: 16px; font-size: 15px; pointer-events: none; white-space: nowrap; }
+  #goL, #goR, #panBar { display: none !important; }
+  #goL, #goR { top: 42%; width: 46px; height: 46px; font-size: 20px; }
+  #goL { left: 8px; } #goR { right: 8px; }
+  #panBar { top: calc(24px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 110px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.7); box-shadow: 0 1px 4px rgba(0,0,0,.3); pointer-events: none; }
+  #thumb { position: absolute; top: 0; height: 100%; width: 30%; border-radius: 5px; background: var(--pink); }
+  /* the task is a strip across the very top of the screen; the round buttons and the pan bar sit under it */
+  #task { display: flex; align-items: center; gap: 8px; background: #fff; border: 3px solid #e84393; border-radius: 18px; padding: 6px 10px; margin: 8px 0 8px; min-height: 52px; }
+  #task.done { background: #d9f7d9; border-color: #2e9e4a; }
+  #taskText { flex: 1; font-size: 1.2rem; font-weight: 800; line-height: 1.2; text-align: center; color: var(--ink); }
+  #task button { width: 36px; height: 36px; border: 0; border-radius: 50%; background: #eef2f8; font-size: 15px; padding: 0; flex: none; }
+  #taskStars { font-size: .8rem; font-weight: 800; flex: none; }
+  #toast { top: calc(66px + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; font-size: 2.4rem; font-weight: 800; line-height: 1.2; pointer-events: none; text-shadow: 0 2px 0 #fff, 0 0 10px #fff, 0 0 16px #fff; }
+  #toast.pop { animation: pop .5s; }
+  @keyframes pop { 0% { transform: scale(.7); opacity: 0 } 60% { transform: scale(1.12) } 100% { transform: scale(1); opacity: 1 } }
+  #bin { top: calc(66px + env(safe-area-inset-top)); right: 12px; width: 70px; height: 70px; border-radius: 50%; background: rgba(255,255,255,.92); font-size: 34px; display: none; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(0,0,0,.35); border: 3px dashed #e84393; }
+  #bin.show { display: flex; }
+  #bin.over { background: #ffd0e3; transform: scale(1.25); }
+  /* bottom: a sheet that slides up from the bottom (like the side menu in Toca Boca): tabs on top, small things in 2 rows that scroll sideways */
+  #bottom { left: 0; right: 0; bottom: 0; pointer-events: none; }
+  #sheet { position: relative; pointer-events: auto; background: #dfe9f3; border-radius: 22px 22px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.28); padding: 0 8px calc(8px + env(safe-area-inset-bottom)); transition: transform .28s ease-out, opacity .15s; }
+  #sheet.closed { transform: translateY(calc(100% - 34px - env(safe-area-inset-bottom))); }
+  #sheet.dragging { opacity: .3; }
+  #sheet.moving { transition: none; }
+  #grab { height: 34px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: grab; }
+  #grab span { width: 54px; height: 6px; border-radius: 3px; background: #9fb3c8; }
+  #grab::after { content: '▲'; position: absolute; right: 16px; top: 8px; font-size: 14px; color: #6d86a0; transition: transform .28s; }
+  #sheet:not(.closed) #grab::after { transform: rotate(180deg); }
+  #pill { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.94); border-radius: 24px; padding: 6px 10px; box-shadow: 0 3px 10px rgba(0,0,0,.25); white-space: nowrap; max-width: 98vw; }
+  .stripBtn { width: 36px; height: 36px; border-radius: 50%; border: 2px solid #d8dcef; background: #fff; font-size: 17px; flex: none; }
+  .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(0,0,0,.18); padding: 0; flex: none; }
+  .swatch.sel { box-shadow: 0 0 0 3px var(--pink); }
+  #tabs { display: flex; justify-content: center; gap: 5px; margin-bottom: 7px; }
+  #tabs button { width: 40px; height: 40px; font-size: 20px; border: 0; border-radius: 50%; background: #c7d6e6; padding: 0; }
+  #tabs button.on { background: #fff; box-shadow: 0 0 0 3px var(--pink); }
+  #tray { overflow-x: auto; overflow-y: hidden; background: #f4f8fc; border-radius: 14px; padding: 6px; min-height: 150px; scrollbar-width: none; }
+  #tray::-webkit-scrollbar { display: none; }
+  .grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 66px); grid-auto-columns: 62px; gap: 6px; width: max-content; margin: 0 auto; }
+  .choice { width: 62px; height: 66px; display: flex; flex-direction: column; align-items: center; border: 2px solid #e0e4f4; border-radius: 12px; background: #fff; padding: 3px; touch-action: pan-x; cursor: grab; }
+  .choice svg { width: 100%; flex: 1; min-height: 0; display: block; }
+  .lbl { font-size: 10.5px; font-weight: 700; line-height: 1.1; white-space: nowrap; color: #4a5a70; padding-top: 1px; }
+  .choice.lift { opacity: .35; }
+  .choice.nudge { animation: nudge .4s; }
+  @keyframes nudge { 0%,100% { transform: translateY(0) } 40% { transform: translateY(-10px) } }
+  .swrow { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 20px; margin: 4px 0; }
+  .ghost { position: fixed; z-index: 60; width: 90px; height: 90px; pointer-events: none; transform: translate(-50%, -50%) scale(1.15); filter: drop-shadow(0 8px 10px rgba(0,0,0,.3)); }
+  .ghost svg { width: 100%; height: 100%; }
+  #cleanBtn { top: calc(62px + env(safe-area-inset-top)); left: 10px; width: 44px; height: 44px; font-size: 22px; }
+  #confirm { position: fixed; inset: 0; z-index: 90; background: rgba(30,58,95,.55); display: flex; align-items: center; justify-content: center; }
+  #confirm .box { background: #fff; border-radius: 22px; padding: 22px 20px; width: min(86vw, 340px); text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+  #confirm .q { font-size: 1.5rem; font-weight: 800; margin-bottom: 18px; }
+  #confirm .row { display: flex; gap: 12px; }
+  #confirm button { flex: 1; height: 54px; border: 0; border-radius: 16px; font-size: 1.15rem; font-weight: 800; }
+  #yes { background: #e84393; color: #fff; } #no { background: #e4dccd; color: var(--ink); }
+  #clear { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); display: none; }
+  #startScreen { position: fixed; inset: 0; z-index: 80; background: #f4efe6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+  .startIcon { font-size: 96px; }
+  #start { width: 110px; height: 110px; border-radius: 50%; border: 0; background: #2e9e5b; color: #fff; font-size: 52px; box-shadow: 0 6px 0 #1f7a43; }
+  #start:active { transform: translateY(4px); box-shadow: 0 2px 0 #1f7a43; }
+  .startTxt { font-size: 18px; color: #6b4c3a; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <!-- a thin dark outline around every thing, like the cartoon games: the shape's alpha grown by a bit, filled dark, drawn behind the picture -->
+  <filter id="outline" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="0.9" result="grown"/><feFlood flood-color="#4a3426" result="ink"/><feComposite in="ink" in2="grown" operator="in" result="edge"/><feMerge><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs></svg>
+
+<div id="phone">
+  <div id="house"><div id="track"></div></div>
+  <button id="homeBtn" class="floating fbtn">🏠 בַּיִת</button>
+  <button id="helpBtn" class="floating fbtn">?</button>
+  <button id="cleanBtn" class="floating fbtn" aria-label="נקה">🧹</button>
+  <div id="confirm" class="hidden"><div class="box"><div class="q">לְנַקּוֹת אֶת כָּל הַחֶדֶר?</div><div class="row"><button id="yes">כֵּן, נַקּוּ</button><button id="no">לֹא</button></div></div></div>
+  <button id="goL" class="floating fbtn" aria-label="שמאלה">◀</button><button id="goR" class="floating fbtn" aria-label="ימינה">▶</button>
+  <div id="panBar" class="floating"><div id="thumb"></div></div>
+  <div id="toast" class="floating"></div>
+  <div id="bin" class="floating" aria-label="פח">🗑️</div>
+  <div id="bottom" class="floating">
+    <div id="sheet">
+      <div id="pill" class="hidden"></div>
+      <div id="task"><button id="taskSay" aria-label="הקראה">🔊</button><div id="taskText"></div><span id="taskStars"></span><button id="taskSkip" aria-label="משימה אחרת">⏭</button></div>
+      <div id="grab"></div>
+      <div id="tabs"><button data-tab="furn">⛱️</button><button data-tab="food">🍉</button><button data-tab="things">🪣</button><button data-tab="people">👨‍👩‍👦</button></div>
+      <div id="tray"></div>
+    </div>
+  </div>
+  <button id="clear" class="floating">בית חדש</button>
+</div>
+<script>
+// ---------- palettes + helpers (from the room demo) ----------
+function tone(hex, f) {                 // darken (f<1) or lighten (f>1) a colour
+  const n = parseInt(hex.slice(1), 16);
+  const c = v => Math.max(0, Math.min(255, Math.round(f <= 1 ? v * f : v + (255 - v) * (f - 1))));
+  return '#' + ((1 << 24) + (c(n >> 16) << 16) + (c((n >> 8) & 255) << 8) + c(n & 255)).toString(16).slice(1);
+}
+const WOOD = '#b9854f';
+const ITEMS = [
+  { key: 'table', word: 'שֻׁלְחָן', paint: false, color: WOOD, hit: [60, 40], zone: [160, 234],
+    svg: (x, y) => `<g><ellipse cx="${x}" cy="${y}" rx="30" ry="3.4" fill="rgba(0,0,0,.14)"/>
+      <rect x="${x - 25}" y="${y - 26}" width="5.5" height="26" rx="1.5" fill="#9a6a38"/><rect x="${x + 19.5}" y="${y - 26}" width="5.5" height="26" rx="1.5" fill="#9a6a38"/>
+      <rect x="${x - 17}" y="${y - 24}" width="4.5" height="20" rx="1.5" fill="#7f5429"/><rect x="${x + 12.5}" y="${y - 24}" width="4.5" height="20" rx="1.5" fill="#7f5429"/>
+      <rect x="${x - 31}" y="${y - 36}" width="62" height="11" rx="3.5" fill="${WOOD}"/>
+      <rect x="${x - 31}" y="${y - 28}" width="62" height="3.5" rx="1.5" fill="#8f5f2f"/>
+      <rect x="${x - 27}" y="${y - 34.5}" width="36" height="2.6" rx="1.3" fill="#fff" opacity=".35"/></g>` },
+  { key: 'chair', word: 'כִּסֵּא', paint: false, color: WOOD, hit: [38, 54], zone: [160, 234],
+    svg: (x, y) => `<g><ellipse cx="${x}" cy="${y}" rx="18" ry="3" fill="rgba(0,0,0,.14)"/>
+      <rect x="${x - 14}" y="${y - 21}" width="4.5" height="21" rx="1.5" fill="#8f5f2f"/><rect x="${x + 9.5}" y="${y - 21}" width="4.5" height="21" rx="1.5" fill="#8f5f2f"/>
+      <rect x="${x - 15}" y="${y - 54}" width="5" height="34" rx="2" fill="#9a6a38"/><rect x="${x + 10}" y="${y - 54}" width="5" height="34" rx="2" fill="#9a6a38"/>
+      <rect x="${x - 13}" y="${y - 52}" width="26" height="6" rx="2.5" fill="${WOOD}"/><rect x="${x - 13}" y="${y - 42}" width="26" height="5" rx="2.5" fill="${WOOD}"/><rect x="${x - 13}" y="${y - 33}" width="26" height="5" rx="2.5" fill="${WOOD}"/>
+      <rect x="${x - 19}" y="${y - 25}" width="38" height="8" rx="3" fill="${WOOD}"/><rect x="${x - 19}" y="${y - 19}" width="38" height="3" rx="1.5" fill="#8f5f2f"/></g>` },
+  { key: 'bed', word: 'מִטָּה', paint: true, color: '#3498db', hit: [78, 46], zone: [164, 236],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="40" ry="3.6" fill="rgba(0,0,0,.14)"/>
+      <rect x="${x - 38}" y="${y - 38}" width="7" height="38" rx="2.5" fill="#9a6a38"/><rect x="${x + 31}" y="${y - 26}" width="7" height="26" rx="2.5" fill="#9a6a38"/>
+      <rect x="${x - 33}" y="${y - 20}" width="68" height="13" rx="3" fill="#c79a66"/>
+      <rect x="${x - 31}" y="${y - 31}" width="64" height="16" rx="6" fill="#fff"/>
+      <rect x="${x - 29}" y="${y - 32}" width="18" height="10" rx="5" fill="#fffdf6" stroke="#e6dfd0" stroke-width="1"/>
+      <path d="M${x - 8} ${y - 28} h38 a6 6 0 0 1 6 6 v7 h-44 Z" fill="${col}"/><path d="M${x - 8} ${y - 21} h44 v3 h-44 Z" fill="${tone(col, 1.35)}" opacity=".8"/>
+      <path d="M${x - 8} ${y - 15} h44 v2.5 h-44 Z" fill="${tone(col, .78)}"/></g>` },
+  { key: 'window', word: 'חַלּוֹן', paint: true, color: '#ff6fb5', hit: [58, 62], zone: [72, 132],
+    svg: (x, y, col) => `<g>
+      <rect x="${x - 22}" y="${y - 52}" width="44" height="46" rx="3" fill="#8e5f33"/>
+      <rect x="${x - 18}" y="${y - 48}" width="36" height="38" rx="1.5" fill="#bfe6ff"/>
+      <path d="M${x - 18} ${y - 20} l14 -28 h8 l-16 28 Z" fill="#fff" opacity=".45"/>
+      <rect x="${x - 1.2}" y="${y - 48}" width="2.4" height="38" fill="#8e5f33"/><rect x="${x - 18}" y="${y - 30}" width="36" height="2.4" fill="#8e5f33"/>
+      <rect x="${x - 26}" y="${y - 8}" width="52" height="5" rx="2" fill="#a8743f"/>
+      <path d="M${x - 24} ${y - 54} q-2 28 4 46 h10 q-4 -22 1 -46 Z" fill="${col}"/><path d="M${x + 24} ${y - 54} q2 28 -4 46 h-10 q4 -22 -1 -46 Z" fill="${col}"/>
+      <path d="M${x - 20} ${y - 54} q1 22 -1 44 M${x + 20} ${y - 54} q-1 22 1 44" stroke="${tone(col, .75)}" stroke-width="1.4" fill="none"/>
+      <rect x="${x - 28}" y="${y - 57}" width="56" height="4" rx="2" fill="#7a5128"/></g>` },
+  { key: 'door', word: 'דֶּלֶת', paint: true, color: '#9b59b6', hit: [40, 70], zone: [150, 178],
+    svg: (x, y, col) => `<g><rect x="${x - 21}" y="${y - 66}" width="42" height="66" rx="2" fill="${tone(col, .72)}"/>
+      <rect x="${x - 18}" y="${y - 64}" width="36" height="64" rx="2" fill="${col}"/>
+      <rect x="${x - 12}" y="${y - 58}" width="24" height="24" rx="2" fill="${tone(col, 1.18)}" stroke="${tone(col, .8)}" stroke-width="1.2"/>
+      <rect x="${x - 12}" y="${y - 29}" width="24" height="24" rx="2" fill="${tone(col, 1.18)}" stroke="${tone(col, .8)}" stroke-width="1.2"/>
+      <circle cx="${x + 12}" cy="${y - 30}" r="3.2" fill="#ffd54a" stroke="#c89b12" stroke-width="1"/>
+      <rect x="${x - 21}" y="${y - 1}" width="42" height="2" fill="rgba(0,0,0,.18)"/></g>` },
+  { key: 'rug', word: 'שָׁטִיחַ', paint: true, color: '#e74c3c', hit: [88, 26], zone: [176, 234], flat: true,
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y - 8}" rx="44" ry="11" fill="${col}"/>
+      <ellipse cx="${x}" cy="${y - 8}" rx="44" ry="11" fill="none" stroke="${tone(col, .75)}" stroke-width="1.6"/>
+      <ellipse cx="${x}" cy="${y - 8}" rx="33" ry="7.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-dasharray="3 3" opacity=".8"/>
+      <ellipse cx="${x}" cy="${y - 8}" rx="20" ry="4.6" fill="${tone(col, 1.3)}"/>
+      <ellipse cx="${x}" cy="${y - 8}" rx="8" ry="2.2" fill="${tone(col, .8)}"/></g>` },
+  { key: 'lamp', word: 'מְנוֹרָה', paint: true, color: '#f1c40f', hit: [36, 70], zone: [160, 234],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="13" ry="3" fill="rgba(0,0,0,.16)"/>
+      <circle cx="${x}" cy="${y - 52}" r="26" fill="#fff3b0" opacity=".34"/>
+      <rect x="${x - 1.8}" y="${y - 42}" width="3.6" height="40" fill="#6d6d78"/>
+      <ellipse cx="${x}" cy="${y - 3}" rx="10" ry="3.4" fill="#5b5b66"/>
+      <path d="M${x - 11} ${y - 42} L${x - 18} ${y - 66} H${x + 18} L${x + 11} ${y - 42} Z" fill="${col}"/>
+      <path d="M${x - 11} ${y - 42} L${x - 18} ${y - 66} H${x - 10} L${x - 5} ${y - 42} Z" fill="#fff" opacity=".28"/>
+      <ellipse cx="${x}" cy="${y - 66}" rx="18" ry="3.2" fill="${tone(col, 1.3)}"/></g>` },
+  { key: 'plant', word: 'עָצִיץ', paint: true, color: '#e67e22', hit: [42, 58], zone: [160, 234],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="15" ry="3" fill="rgba(0,0,0,.15)"/>
+      <path d="M${x} ${y - 20} C ${x - 4} ${y - 34}, ${x - 16} ${y - 40}, ${x - 18} ${y - 54} C ${x - 6} ${y - 52}, ${x - 2} ${y - 38}, ${x} ${y - 20} Z" fill="#43a047"/>
+      <path d="M${x} ${y - 20} C ${x + 4} ${y - 36}, ${x + 16} ${y - 42}, ${x + 18} ${y - 56} C ${x + 6} ${y - 54}, ${x + 2} ${y - 40}, ${x} ${y - 20} Z" fill="#2e8b3e"/>
+      <path d="M${x} ${y - 20} C ${x - 1} ${y - 36}, ${x + 1} ${y - 46}, ${x} ${y - 60} C ${x + 8} ${y - 46}, ${x + 6} ${y - 32}, ${x} ${y - 20} Z" fill="#5cbf60"/>
+      <path d="M${x - 13} ${y - 22} h26 l-4 22 h-18 Z" fill="${col}"/><rect x="${x - 15}" y="${y - 25}" width="30" height="6" rx="2" fill="${tone(col, 1.2)}"/>
+      <path d="M${x - 9} ${y - 17} l2 12" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".35"/></g>` },
+];
+// ---------- extra item art (new for the house) ----------
+const NEW_ITEMS = [
+  { key: 'sofa', word: 'סַפָּה', cat: 'furn', paint: true, color: '#e74c3c', hit: [100, 50], zone: [128, 196], seat: [-6, 'sit'],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="50" ry="3.6" fill="rgba(0,0,0,.14)"/>
+      <rect x="${x - 40}" y="${y - 46}" width="80" height="26" rx="9" fill="${tone(col, .85)}"/>
+      <rect x="${x - 44}" y="${y - 28}" width="88" height="20" rx="7" fill="${col}"/>
+      <rect x="${x - 50}" y="${y - 36}" width="14" height="30" rx="7" fill="${tone(col, .78)}"/><rect x="${x + 36}" y="${y - 36}" width="14" height="30" rx="7" fill="${tone(col, .78)}"/>
+      <rect x="${x - 40}" y="${y - 30}" width="80" height="4" rx="2" fill="${tone(col, 1.3)}" opacity=".6"/>
+      <rect x="${x - 44}" y="${y - 8}" width="5" height="7" fill="#7a5128"/><rect x="${x + 39}" y="${y - 8}" width="5" height="7" fill="#7a5128"/></g>` },
+  { key: 'picture', word: 'תְּמוּנָה', cat: 'decor', paint: true, color: '#3498db', wall: true, hit: [42, 40], zone: [62, 108],
+    svg: (x, y, col) => `<g><rect x="${x - 19}" y="${y - 36}" width="38" height="36" rx="2" fill="#8e5f33"/>
+      <rect x="${x - 15}" y="${y - 32}" width="30" height="28" fill="${tone(col, 1.35)}"/>
+      <circle cx="${x + 6}" cy="${y - 23}" r="4.5" fill="#ffd54a"/><path d="M${x - 15} ${y - 4} q9 -16 16 -8 q6 -8 14 8 Z" fill="#43a047"/></g>` },
+  { key: 'shelf', word: 'מַדָּף', cat: 'decor', paint: true, color: '#b9854f', wall: true, hit: [90, 14], zone: [62, 108],
+    surfaces: [{ dy: 8, hw: 42, low: 16, maxH: 72 }],
+    svg: (x, y, col) => `<g><path d="M${x - 30} ${y} l0 7 l12 -7 Z M${x + 30} ${y} l0 7 l-12 -7 Z" fill="#6d4c2a"/><rect x="${x - 45}" y="${y - 8}" width="90" height="8" rx="1.5" fill="${col}"/><rect x="${x - 45}" y="${y - 8}" width="90" height="2.5" fill="${tone(col, 1.25)}"/></g>` },
+  { key: 'cabinet', word: 'אָרוֹן', cat: 'decor', paint: true, color: '#b9854f', hit: [86, 130],
+    surfaces: [{ dy: 20, hw: 33, low: 19, fit: 34, fw: 66, pick: true }, { dy: 58, hw: 33, low: 19, fit: 34, fw: 66, pick: true }, { dy: 96, hw: 33, low: 19, fit: 34, fw: 66, pick: true }],   // anything but furniture can go on a shelf; what does not fit is shrunk
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="46" ry="3.6" fill="rgba(0,0,0,.14)"/>
+      <rect x="${x - 40}" y="${y - 128}" width="80" height="124" fill="${tone(col, .72)}"/>
+      <rect x="${x - 40}" y="${y - 128}" width="6" height="124" fill="${tone(col, .92)}"/><rect x="${x + 34}" y="${y - 128}" width="6" height="124" fill="${tone(col, .92)}"/>
+      ${[20, 58, 96].map(d => `<rect x="${x - 36}" y="${y - d}" width="72" height="4.5" fill="${col}"/><rect x="${x - 36}" y="${y - d + 4.5}" width="72" height="2" fill="${tone(col, .6)}" opacity=".5"/>`).join('')}
+      <rect x="${x - 44}" y="${y - 134}" width="88" height="7" rx="2" fill="${tone(col, 1.08)}"/><rect x="${x - 42}" y="${y - 8}" width="84" height="8" rx="1.5" fill="${tone(col, .85)}"/>
+      <rect x="${x - 36}" y="${y - 126}" width="72" height="4" fill="#000" opacity=".1"/></g>` },
+  { key: 'cake', word: 'עוּגָה', cat: 'things', paint: true, color: '#ff8fc0', small: true, hold: true, hit: [34, 34], zone: [128, 196],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y - 1}" rx="17" ry="3.4" fill="#e6e6ee"/>
+      <rect x="${x - 13}" y="${y - 11}" width="26" height="10" rx="3" fill="${col}"/><rect x="${x - 10}" y="${y - 19}" width="20" height="9" rx="3" fill="#fff6e6"/>
+      <path d="M${x - 13} ${y - 11} q3 5 6 0 q3 5 6 0 q3 5 6 0 q3 5 6 0 v2 h-24 Z" fill="#fff6e6"/>
+      <circle cx="${x}" cy="${y - 21}" r="3" fill="#e74c3c"/><rect x="${x + 5}" y="${y - 27}" width="2.4" height="8" fill="#3498db"/><path d="M${x + 6.2} ${y - 32} q2 3 0 5 q-2 -2 0 -5 Z" fill="#ffb300"/></g>` },
+  { key: 'ball', word: 'כַּדּוּר', cat: 'things', paint: true, color: '#e74c3c', small: true, hold: true, hit: [26, 24], zone: [128, 196],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="9" ry="2.4" fill="rgba(0,0,0,.14)"/><circle cx="${x}" cy="${y - 10}" r="10" fill="${col}"/>
+      <path d="M${x - 10} ${y - 10} q10 -6 20 0" stroke="#fff" stroke-width="2.6" fill="none"/><path d="M${x - 5} ${y - 19} q-4 9 1 17" stroke="#fff" stroke-width="2.2" fill="none"/>
+      <circle cx="${x - 3.5}" cy="${y - 14}" r="2.4" fill="#fff" opacity=".35"/></g>` },
+  { key: 'book', word: 'סֵפֶר', cat: 'things', paint: true, color: '#2ecc71', small: true, hold: true, hit: [26, 24], zone: [128, 196],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="12" ry="2.4" fill="rgba(0,0,0,.14)"/><rect x="${x - 11}" y="${y - 17}" width="22" height="17" rx="2" fill="${col}"/>
+      <rect x="${x - 11}" y="${y - 17}" width="4" height="17" rx="1.5" fill="${tone(col, .72)}"/><rect x="${x - 3}" y="${y - 12}" width="12" height="2.4" fill="#fff" opacity=".85"/><rect x="${x - 3}" y="${y - 7}" width="8" height="2.4" fill="#fff" opacity=".85"/>
+      <rect x="${x - 10}" y="${y - 1.2}" width="21" height="1.6" fill="#fffdf2"/></g>` },
+];
+
+
+// ---------- things only (or mostly) found in Israel: the labels on the tins are real Hebrew words the child can read ----------
+const label = (x, y, w, h, txt, col, fs) => `<rect x="${x - w / 2}" y="${y - h}" width="${w}" height="${h}" rx="2" fill="#fff"/><text x="${x}" y="${y - h / 2 + fs * .36}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${col}" font-family="Arial, sans-serif">${txt}</text>`;
+const ISRAEL_ITEMS = [
+  { key: 'coffee', word: 'קָפֶה', cat: 'israel1', paint: true, color: '#8d5a3b', small: true, hit: [30, 42],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="16" ry="3" fill="rgba(0,0,0,.14)"/><rect x="${x - 13}" y="${y - 36}" width="26" height="36" rx="4" fill="${col}"/><rect x="${x - 14.5}" y="${y - 41}" width="29" height="8" rx="3" fill="${tone(col, .7)}"/>${label(x, y - 8, 20, 19, 'קפה', tone(col, .6), 10)}<ellipse cx="${x}" cy="${y - 30.5}" rx="2.4" ry="3.6" fill="${tone(col, .7)}" transform="rotate(30 ${x} ${y - 30.5})"/></g>` },
+  { key: 'sugar', word: 'סֻכָּר', cat: 'israel1', paint: true, color: '#5dade2', small: true, hit: [30, 42],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="16" ry="3" fill="rgba(0,0,0,.14)"/><rect x="${x - 13}" y="${y - 36}" width="26" height="36" rx="4" fill="${col}"/><rect x="${x - 14.5}" y="${y - 41}" width="29" height="8" rx="3" fill="${tone(col, .7)}"/>${label(x, y - 8, 21, 19, 'סוכר', tone(col, .6), 8.8)}<rect x="${x - 3.5}" y="${y - 31}" width="7" height="6" rx="1" fill="#fff" stroke="${tone(col, .6)}" stroke-width=".8"/></g>` },
+  { key: 'tea', word: 'תֵּה', cat: 'israel1', paint: true, color: '#27ae60', small: true, hit: [32, 38],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="17" ry="3" fill="rgba(0,0,0,.14)"/><rect x="${x - 14}" y="${y - 34}" width="28" height="34" rx="2.5" fill="${col}"/><rect x="${x - 14}" y="${y - 34}" width="28" height="5" rx="2" fill="${tone(col, .7)}"/>${label(x, y - 6, 20, 19, 'תה', tone(col, .6), 11)}<path d="M${x - 4} ${y - 24} q4 -5 8 0 q-4 3 -8 0Z" fill="#7ed957"/></g>` },
+  { key: 'tahini', word: 'טְחִינָה', cat: 'israel1', paint: true, color: '#b9854f', small: true, hit: [30, 38],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="15" ry="3" fill="rgba(0,0,0,.14)"/><rect x="${x - 13}" y="${y - 30}" width="26" height="30" rx="6" fill="#f3e0b5"/><rect x="${x - 14}" y="${y - 35}" width="28" height="7" rx="3" fill="${col}"/>${label(x, y - 6, 24, 16, 'טחינה', tone(col, .7), 7.4)}</g>` },
+  { key: 'apple', word: 'תַּפּוּחַ', cat: 'israel1', hold: true, small: true, color: '#e03b3b', hit: [32, 32],
+    svg: (x, y) => `<g><ellipse cx="${x}" cy="${y}" rx="14" ry="2.6" fill="rgba(0,0,0,.14)"/><path d="M${x} ${y - 24} c-6 -6 -15 -3 -15 7 c0 9 6 17 15 17 c9 0 15 -8 15 -17 c0 -10 -9 -13 -15 -7 Z" fill="#e03b3b"/><path d="M${x - 8} ${y - 19} q-3 5 -1 10" stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none" opacity=".55"/><path d="M${x} ${y - 24} q0 -6 3 -9" stroke="#6b4423" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M${x + 1} ${y - 28} q7 -5 11 0 q-6 4 -11 0 Z" fill="#4caf50"/></g>` },
+  { key: 'challah', word: 'חַלָּה', cat: 'israel2', hold: true, small: true, color: '#e8aa3c', hit: [54, 30],
+    svg: (x, y) => `<g><ellipse cx="${x}" cy="${y}" rx="26" ry="3.4" fill="rgba(0,0,0,.14)"/><ellipse cx="${x}" cy="${y - 8}" rx="25" ry="8" fill="#c98421"/>${[-2, -1, 0, 1, 2].map(i => `<ellipse cx="${x + i * 9.5}" cy="${y - 13}" rx="6.5" ry="10" fill="#e8aa3c" stroke="#b87420" stroke-width="1" transform="rotate(${i * 14} ${x + i * 9.5} ${y - 13})"/>`).join('')}<circle cx="${x - 8}" cy="${y - 19}" r="1" fill="#fff3c4"/><circle cx="${x + 3}" cy="${y - 21}" r="1" fill="#fff3c4"/><circle cx="${x + 13}" cy="${y - 18}" r="1" fill="#fff3c4"/></g>` },
+  { key: 'shakshuka', word: 'שַׁקְשׁוּקָה', cat: 'israel2', small: true, color: '#c0392b', paint: true, hit: [66, 24],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="24" ry="3.4" fill="rgba(0,0,0,.14)"/><rect x="${x + 20}" y="${y - 13}" width="18" height="3.4" rx="1.5" fill="#3a3a3a"/><ellipse cx="${x}" cy="${y - 9}" rx="24" ry="9" fill="#3a3a3a"/><ellipse cx="${x}" cy="${y - 10}" rx="20" ry="6.5" fill="${col}"/><ellipse cx="${x - 7}" cy="${y - 10}" rx="6" ry="3" fill="#fff"/><circle cx="${x - 7}" cy="${y - 10.3}" r="2.1" fill="#ffb300"/><ellipse cx="${x + 8}" cy="${y - 9}" rx="6" ry="3" fill="#fff"/><circle cx="${x + 8}" cy="${y - 9.3}" r="2.1" fill="#ffb300"/></g>` },
+  { key: 'menorah', word: 'חֲנֻכִּיָּה', cat: 'israel2', paint: true, color: '#3498db', hit: [66, 56],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="18" ry="3" fill="rgba(0,0,0,.14)"/><rect x="${x - 13}" y="${y - 6}" width="26" height="6" rx="2" fill="#c8961a"/><rect x="${x - 2.4}" y="${y - 30}" width="4.8" height="26" fill="#d4a017"/><path d="M${x - 31} ${y - 32} q0 25 31 25 q31 0 31 -25" stroke="#d4a017" stroke-width="3.4" fill="none"/>${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => { const cx = x - 28 + i * 7, top = i === 4 ? y - 52 : y - 44; return `<rect x="${cx - 1.8}" y="${top}" width="3.6" height="${y - 31 - top}" fill="${col}"/><ellipse cx="${cx}" cy="${top - 3}" rx="1.9" ry="3.2" fill="#ffb300"/>`; }).join('')}</g>` },
+  { key: 'shabbat', word: 'נֵרוֹת שַׁבָּת', cat: 'israel2', paint: true, color: '#fffdf2', hit: [44, 60],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="20" ry="3" fill="rgba(0,0,0,.14)"/>${[-10, 10].map(d => `<ellipse cx="${x + d}" cy="${y - 2}" rx="8" ry="2.6" fill="#c8961a"/><rect x="${x + d - 1.8}" y="${y - 26}" width="3.6" height="24" fill="#d4a017"/><path d="M${x + d - 6} ${y - 30} h12 l-2 5 h-8 Z" fill="#d4a017"/><rect x="${x + d - 2.4}" y="${y - 48}" width="4.8" height="19" rx="1" fill="${col}" stroke="#d9d3c0" stroke-width=".6"/><ellipse cx="${x + d}" cy="${y - 52}" rx="2.4" ry="4" fill="#ffb300"/>`).join('')}</g>` },
+  { key: 'flag', word: 'דֶּגֶל', cat: 'israel2', color: '#1f5fbf', hit: [44, 62],
+    svg: (x, y) => `<g><ellipse cx="${x - 2}" cy="${y}" rx="8" ry="2.6" fill="rgba(0,0,0,.16)"/><rect x="${x - 3.4}" y="${y - 60}" width="2.8" height="60" rx="1" fill="#8e5f33"/><circle cx="${x - 2}" cy="${y - 61}" r="2.6" fill="#d4a017"/><rect x="${x}" y="${y - 58}" width="38" height="26" fill="#fff" stroke="#c9cfdb" stroke-width=".8"/><rect x="${x}" y="${y - 55}" width="38" height="3.6" fill="#1f5fbf"/><rect x="${x}" y="${y - 38.6}" width="38" height="3.6" fill="#1f5fbf"/><polygon points="${x + 19},${y - 52} ${x + 25},${y - 42} ${x + 13},${y - 42}" fill="none" stroke="#1f5fbf" stroke-width="1.3"/><polygon points="${x + 19},${y - 38.5} ${x + 25},${y - 48.5} ${x + 13},${y - 48.5}" fill="none" stroke="#1f5fbf" stroke-width="1.3"/></g>` },
+];
+
+// ---------- the people ----------
+// Standing figures with their feet at (x,y). A person dropped on a chair / sofa sits, on a bed lies down, and can hold the cake, ball or book.
+const PEOPLE = [
+  { key: 'mom', word: 'אִמָּא', cat: 'people', paint: true, color: '#e84393', s: .9, pants: '#5b4b8a', hair: '#7a4a21', style: 'long' },
+  { key: 'dad', word: 'אַבָּא', cat: 'people', paint: true, color: '#3498db', s: 1.0, pants: '#34495e', hair: '#3b2a1a', style: 'short' },
+  { key: 'girl', word: 'יַלְדָּה', cat: 'people', paint: true, color: '#ff6fb5', s: .72, pants: '#f6c9a0', hair: '#5a3418', style: 'girl' },
+  { key: 'kid', word: 'יֶלֶד', cat: 'people', paint: true, color: '#f1c40f', s: .72, pants: '#2ecc71', hair: '#c0762b', style: 'kid' },
+];
+const SKIN = '#f6c9a0';
+function personSvg(p, x, y, pose, col, held) {
+  const up = pose === 'sit' ? 4 : 0;
+  const legs = pose === 'sit'
+    ? `<rect x="-7" y="-26" width="23" height="9" rx="4.5" fill="${p.pants}"/><rect x="9" y="-24" width="7" height="23" rx="3" fill="${p.pants}"/><ellipse cx="14" cy="-1" rx="7" ry="3" fill="#333"/>`
+    : `<rect x="-7" y="-27" width="6" height="26" rx="2.5" fill="${p.pants}"/><rect x="1" y="-27" width="6" height="26" rx="2.5" fill="${p.pants}"/><ellipse cx="-4.5" cy="-1" rx="5.5" ry="2.8" fill="#333"/><ellipse cx="4.5" cy="-1" rx="5.5" ry="2.8" fill="#333"/>`;
+  const holding = !!held;
+  const rArm = holding ? `<path d="M10 -47 L18 -37" stroke="${col}" stroke-width="5.4" stroke-linecap="round"/><circle cx="19" cy="-36" r="3.2" fill="${SKIN}"/>` : `<path d="M10 -47 L13 -28" stroke="${col}" stroke-width="5.4" stroke-linecap="round"/><circle cx="13.4" cy="-26.5" r="3.2" fill="${SKIN}"/>`;
+  const body = p.style === 'long' || p.style === 'girl' ? `<path d="M-10 -52 h20 l5 29 h-30 Z" fill="${col}"/>` : `<rect x="-10" y="-52" width="20" height="28" rx="7" fill="${col}"/>`;
+  const hair = p.style === 'long' ? `<path d="M-11.8 -58 a11.8 14.2 0 0 1 23.6 0 v16 h-6 v-21 h-11.6 v21 h-6 Z" fill="${p.hair}"/>`
+    : p.style === 'short' ? `<path d="M-10.8 -61 a10.8 10.8 0 0 1 21.6 0 q-10.8 -6 -21.6 0 Z" fill="${p.hair}"/>`
+    : p.style === 'girl' ? `<path d="M-11 -60 a11 11 0 0 1 22 0 q-11 -7 -22 0 Z" fill="${p.hair}"/><path d="M-11 -62 q-6 4 -4 14" stroke="${p.hair}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M11 -62 q6 4 4 14" stroke="${p.hair}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M-3 -71 l3 3 l3 -3 l0 6 l-3 -3 l-3 3 Z" fill="#e74c3c"/>`
+    : `<path d="M-10.6 -60 a10.6 10.6 0 0 1 21.2 0 q-3 -5 -8 -4 q-3.4 -3 -6.6 0 q-5 -1 -6.6 4 Z" fill="${p.hair}"/><path d="M-1 -70.5 q2.5 -5 6.5 -2.4 q-3 0 -3.6 3.6 Z" fill="${p.hair}"/>`;
+  const heldSvg = !holding ? '' : ALL[held].body ? `<g transform="translate(0,${up}) ${pose === 'lie' ? 'rotate(90 19 -37) ' : ''}"><path d="M19 -37 Q31 -60 24 -86" stroke="#444" stroke-width="1.1" fill="none"/><g transform="translate(24,-72) scale(.55)">${ALL[held].body(0, 0, ALL[held].color)}</g></g>` : `<g transform="translate(19,${-38 + up}) ${pose === 'lie' ? 'rotate(90 0 0) ' : ''}scale(.62)">${ALL[held].svg(0, 0, ALL[held].color)}</g>`;
+  const tf = `translate(${x},${y}) ${pose === 'lie' ? 'rotate(-90) ' : ''}scale(${p.s})`;
+  return `<g transform="${tf}">${pose === 'lie' ? '' : '<ellipse cx="0" cy="0" rx="13" ry="3" fill="rgba(0,0,0,.14)"/>'}${legs}
+    <g transform="translate(0,${up})"><path d="M-10 -47 L-13 -28" stroke="${col}" stroke-width="5.4" stroke-linecap="round"/><circle cx="-13.4" cy="-26.5" r="3.2" fill="${SKIN}"/>${body}${rArm}
+    <circle cx="0" cy="-60" r="10.5" fill="${SKIN}"/>${hair}<circle cx="-3.6" cy="-60" r="1.5" fill="#222"/><circle cx="3.6" cy="-60" r="1.5" fill="#222"/><path d="M-3.2 -55.6 q3.2 3.4 6.4 0" stroke="#c0504d" stroke-width="1.4" fill="none" stroke-linecap="round"/></g>${heldSvg}</g>`;
+}
+
+// ---------- all the things the child can add ----------
+const DEF = {};
+const ITEM_LIST = ITEMS.filter(i => i.key !== 'door').map(i => Object.assign({ cat: ['table', 'chair', 'bed', 'lamp'].includes(i.key) ? 'furn' : 'decor' }, i));
+ITEM_LIST.forEach(i => { if (i.key === 'table' || i.key === 'chair') i.paint = true; if (i.key === 'chair') i.seat = [0, 'sit']; if (i.key === 'bed') i.seat = [0, 'lie']; if (i.key === 'window' || i.key === 'plant') i.wallOk = true; });
+ITEM_LIST.find(i => i.key === 'table').color = '#b9854f';
+ITEM_LIST.find(i => i.key === 'table').surfaces = [{ dy: 34, hw: 30, low: 38, maxH: 80 }];
+ITEM_LIST.find(i => i.key === 'window').wall = true;
+ITEM_LIST.find(i => i.key === 'window').zone = [60, 108];
+
+// ---------- pets: a dog and a cat (floor things, they can also sit on a shelf; side view, facing right) ----------
+const PETS = [
+  { key: 'dog', word: 'כֶּלֶב', cat: 'people', paint: true, color: '#c58a4e', hit: [56, 42], zone: [128, 196],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="22" ry="3" fill="rgba(0,0,0,.14)"/>
+      <path d="M${x - 17} ${y - 24} q-10 -4 -9 -14" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <rect x="${x - 16}" y="${y - 12}" width="6" height="12" rx="2.5" fill="${tone(col, .85)}"/><rect x="${x + 6}" y="${y - 12}" width="6" height="12" rx="2.5" fill="${tone(col, .85)}"/>
+      <rect x="${x - 19}" y="${y - 30}" width="40" height="19" rx="9" fill="${col}"/>
+      <rect x="${x - 9}" y="${y - 12}" width="6" height="12" rx="2.5" fill="${col}"/><rect x="${x + 13}" y="${y - 12}" width="6" height="12" rx="2.5" fill="${col}"/>
+      <circle cx="${x + 20}" cy="${y - 33}" r="10" fill="${col}"/><ellipse cx="${x + 28}" cy="${y - 30}" rx="6.5" ry="5" fill="${tone(col, 1.12)}"/><circle cx="${x + 32}" cy="${y - 32}" r="2.2" fill="#222"/>
+      <path d="M${x + 13} ${y - 40} q-8 3 -5 13 q6 -1 8 -9 Z" fill="${tone(col, .7)}"/><circle cx="${x + 21}" cy="${y - 36}" r="1.7" fill="#222"/>
+      <path d="M${x + 24} ${y - 25} q4 3 6 -1 v4 q-3 3 -6 -1 Z" fill="#ff8aa0"/></g>` },
+  { key: 'cat', word: 'חָתוּל', cat: 'people', paint: true, color: '#e0a050', hit: [44, 40], zone: [128, 196],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="17" ry="2.8" fill="rgba(0,0,0,.14)"/>
+      <path d="M${x - 12} ${y - 10} q-16 -2 -12 -20 q2 -6 6 -3" stroke="${col}" stroke-width="4.6" fill="none" stroke-linecap="round"/>
+      <rect x="${x - 11}" y="${y - 9}" width="5" height="9" rx="2.4" fill="${tone(col, .85)}"/><rect x="${x + 4}" y="${y - 9}" width="5" height="9" rx="2.4" fill="${tone(col, .85)}"/>
+      <ellipse cx="${x}" cy="${y - 15}" rx="14" ry="9.5" fill="${col}"/>
+      <rect x="${x - 4}" y="${y - 9}" width="5" height="9" rx="2.4" fill="${col}"/><rect x="${x + 9}" y="${y - 9}" width="5" height="9" rx="2.4" fill="${col}"/>
+      <path d="M${x - 6} ${y - 22} v5 M${x} ${y - 23} v5 M${x + 6} ${y - 22} v5" stroke="${tone(col, .72)}" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="${x + 13}" cy="${y - 25}" r="8.5" fill="${col}"/><path d="M${x + 6} ${y - 30} l-1 -9 l7 5 Z M${x + 20} ${y - 30} l1 -9 l-7 5 Z" fill="${col}"/>
+      <circle cx="${x + 10.5}" cy="${y - 26}" r="1.5" fill="#222"/><circle cx="${x + 16.5}" cy="${y - 26}" r="1.5" fill="#222"/><path d="M${x + 12} ${y - 22.6} h2.6 l-1.3 1.5 Z" fill="#e8768a"/>
+      <path d="M${x + 19} ${y - 24} l7 -2 M${x + 19} ${y - 22.5} l7 1.5 M${x + 8} ${y - 24} l-7 -2 M${x + 8} ${y - 22.5} l-7 1.5" stroke="#555" stroke-width=".7"/></g>` },
+];
+const ALL = {};
+PETS.forEach(i => { i.pet = true; });
+[...ITEM_LIST, ...NEW_ITEMS, ...ISRAEL_ITEMS, ...PETS].forEach(i => { ALL[i.key] = i; });
+PEOPLE.forEach(p => { p.person = true; p.hit = [34 * p.s + 4, 70 * p.s]; p.zone = [128, 196]; p.svg = (x, y, col) => personSvg(p, x, y, 'stand', col, null); ALL[p.key] = p; });
+const TABS = {
+  furn:    { icon: '🛋️', keys: ['table', 'chair', 'sofa', 'bed', 'lamp', 'cabinet', 'shelf'] },
+  decor:   { icon: '🖼️', keys: ['window', 'picture', 'rug', 'plant'] },
+  food:    { icon: '🍎', keys: ['cake', 'apple', 'challah', 'shakshuka', 'coffee', 'sugar', 'tea', 'tahini'] },
+  things:  { icon: '⚽', keys: ['ball', 'book', 'menorah', 'shabbat', 'flag'] },
+  people:  { icon: '👨‍👩‍👦', keys: ['mom', 'dad', 'kid', 'girl', 'dog', 'cat'] },
+};
+const FLOORS = [   // index 0 = top floor
+  { name: '🛏️', wall: '#e9d8fd', floor: '#9aa5b1', pattern: 'dots' },
+  { name: '🧸', wall: '#bde0fe', floor: '#e8d5b0', pattern: 'stripes' },
+  { name: '🍳', wall: '#fff1b8', floor: '#d9a066', pattern: 'wainscot' },
+];
+let W = 300, WW = 300, H = 650, WALL = 220, ZMAX = 530;   // W = what the screen shows, WW = the whole room (3 screens wide, dragged left/right)   // the picture is 300 units wide; its height follows the screen. Items stand between WALL+16 and ZMAX (the bottom bar covers the rest)
+const BAR = 90;                                 // units reserved under the floating bar
+function layout() { const r = document.getElementById('house').getBoundingClientRect(); H = Math.max(420, Math.round(W * r.height / r.width)); WALL = Math.round(H * .34); ZMAX = H - Math.round(BAR * W / r.width * 1.0); }
+const zoneOf = d => d.wall ? (d.zf ? [Math.round(WALL * d.zf[0]), Math.round(WALL * d.zf[1])] : [Math.round(WALL * .64), WALL - 12]) : [WALL + 16, ZMAX];
+const depth = (y, d) => d.wall ? 1.25 : .8 + .62 * Math.max(0, Math.min(1, (y - WALL) / (ZMAX - WALL)));   // things lower on the floor are closer, so bigger
+
+function floorBg(f) {
+  let s = `<rect width="${WW}" height="${WALL}" fill="${f.wall}"/>`;
+  if (f.pattern === 'dots') for (let r = 0; r < Math.ceil(WALL / 26); r++) for (let c = 0; c < 30; c++) s += `<circle cx="${c * 32 + (r % 2 ? 24 : 8)}" cy="${14 + r * 26}" r="3.4" fill="${tone(f.wall, .88)}"/>`;
+  if (f.pattern === 'stripes') for (let c = 0; c < 45; c++) s += `<rect x="${c * 20 + 10}" width="10" height="${WALL}" fill="${tone(f.wall, .93)}"/>`;
+  if (f.pattern === 'wainscot') { const wh = Math.round(WALL * .32); s += `<rect y="${WALL - wh}" width="${WW}" height="${wh}" fill="${tone(f.wall, .9)}"/><rect y="${WALL - wh - 2}" width="${WW}" height="3" fill="${tone(f.wall, .72)}"/>`; }
+  s += `<rect y="${WALL - 7}" width="${WW}" height="7" fill="${tone(f.wall, .78)}"/><rect y="${WALL}" width="${WW}" height="${H - WALL}" fill="${f.floor}"/>`;
+  let r = 0;
+  for (let y = WALL + 22, step = 22; y < H; y += step, step += 4, r++) {
+    s += `<line x1="0" x2="${WW}" y1="${y}" y2="${y}" stroke="${tone(f.floor, .86)}" stroke-width="1.3"/>`;
+    for (let x = (r % 2) * 45 + 30; x < WW; x += 90) s += `<line x1="${x}" x2="${x}" y1="${y - step}" y2="${y}" stroke="${tone(f.floor, .86)}" stroke-width="1.3"/>`;
+  }
+  return s + `<rect y="${H - 5}" width="${WW}" height="5" fill="#7a5a3c"/><rect width="${WW}" height="4" fill="#7a5a3c"/>`;
+}
+
+// ---------- the beach room: replaces the wall + floor with sky / sea / sand and brings its own things ----------
+const BEACH_ITEMS = [
+  { key: 'boat', word: 'סִירָה', cat: 'beach', wall: true, zf: [.62, .93], color: '#e74c3c', hit: [76, 68],
+    svg: (x, y, col) => `<g transform="translate(${x},${y}) scale(1.3) translate(${-x},${-y})"><path d="M${x - 26} ${y - 14} h52 l-9 14 h-34 Z" fill="${col}"/><rect x="${x - 25}" y="${y - 17}" width="50" height="4" rx="2" fill="#fff"/><rect x="${x - 1.4}" y="${y - 52}" width="2.8" height="36" fill="#8e5f33"/><path d="M${x + 3} ${y - 50} L${x + 24} ${y - 19} H${x + 3} Z" fill="#fff" stroke="#c9cfdb" stroke-width=".8"/><path d="M${x - 4} ${y - 44} L${x - 20} ${y - 19} H${x - 4} Z" fill="#ffd54a" stroke="#d4a017" stroke-width=".8"/><path d="M${x - 30} ${y + 1} q7 -4 14 0 t14 0 t14 0 t14 0" stroke="#fff" stroke-width="2" fill="none" opacity=".85"/></g>` },
+  { key: 'sun', word: 'שֶׁמֶשׁ', cat: 'beach', wall: true, zf: [.3, .48], color: '#ffc72c', hit: [46, 46],
+    svg: (x, y, col) => `<g>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<line x1="${x}" y1="${y - 23}" x2="${x + Math.cos(i * Math.PI / 4) * 22}" y2="${y - 23 + Math.sin(i * Math.PI / 4) * 22}" stroke="${col}" stroke-width="3.4" stroke-linecap="round"/>`).join('')}<circle cx="${x}" cy="${y - 23}" r="14" fill="${col}" stroke="#f0a500" stroke-width="1.2"/><circle cx="${x - 4.5}" cy="${y - 25}" r="1.3" fill="#8a5a00"/><circle cx="${x + 4.5}" cy="${y - 25}" r="1.3" fill="#8a5a00"/><path d="M${x - 4} ${y - 19} q4 3.4 8 0" stroke="#8a5a00" stroke-width="1.2" fill="none" stroke-linecap="round"/></g>` },
+  { key: 'umbrella', word: 'שִׁמְשִׁיָּה', cat: 'beach', color: '#e74c3c', hit: [72, 70], zone: [128, 196],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="14" ry="2.6" fill="rgba(0,0,0,.14)"/><rect x="${x - 1.6}" y="${y - 62}" width="3.2" height="62" fill="#8e5f33"/><path d="M${x - 36} ${y - 48} q36 -40 72 0 Z" fill="${col}"/><path d="M${x} ${y - 66} L${x - 13} ${y - 48} H${x + 13} Z" fill="#fff" opacity=".92"/><path d="M${x - 36} ${y - 48} q9 8 18 0 q9 8 18 0 q9 8 18 0 q9 8 18 0" fill="${col}"/><circle cx="${x}" cy="${y - 67}" r="2.4" fill="#8e5f33"/></g>` },
+  { key: 'towel', word: 'מַגֶּבֶת', cat: 'beach', flat: true, seat: [0, 'lie', 28, 7], color: '#3aa6e8', hit: [96, 22], zone: [128, 196],
+    svg: (x, y, col) => `<g><path d="M${x - 46} ${y - 2} l8 -16 h84 l8 16 Z" fill="${col}"/><path d="M${x - 40} ${y - 6} l5 -9" stroke="#fff" stroke-width="3.4" opacity=".9"/><path d="M${x - 28} ${y - 6} l5 -9" stroke="#fff" stroke-width="3.4" opacity=".9"/><path d="M${x + 28} ${y - 6} l5 -9" stroke="#fff" stroke-width="3.4" opacity=".9"/><path d="M${x + 40} ${y - 6} l5 -9" stroke="#fff" stroke-width="3.4" opacity=".9"/><path d="M${x - 46} ${y - 2} v3 M${x - 42} ${y - 2} v3 M${x - 38} ${y - 2} v3 M${x + 46} ${y - 2} v3 M${x + 42} ${y - 2} v3 M${x + 38} ${y - 2} v3" stroke="${col}" stroke-width="1.6"/></g>` },
+  { key: 'watermelon', word: 'אֲבַטִּיחַ', cat: 'beach', hold: true, small: true, color: '#e8384f', hit: [38, 22],
+    svg: (x, y) => `<g><ellipse cx="${x}" cy="${y}" rx="17" ry="2.6" fill="rgba(0,0,0,.14)"/><path d="M${x - 18} ${y - 20} a18 18 0 0 0 36 0 Z" fill="#2e9e4a"/><path d="M${x - 15} ${y - 20} a15 15 0 0 0 30 0 Z" fill="#f4f1d0"/><path d="M${x - 13.4} ${y - 20} a13.4 13.4 0 0 0 26.8 0 Z" fill="#e8384f"/><ellipse cx="${x - 6}" cy="${y - 12}" rx="1.1" ry="1.8" fill="#222"/><ellipse cx="${x + 2}" cy="${y - 8}" rx="1.1" ry="1.8" fill="#222"/><ellipse cx="${x + 8}" cy="${y - 14}" rx="1.1" ry="1.8" fill="#222"/><ellipse cx="${x - 2}" cy="${y - 15}" rx="1.1" ry="1.8" fill="#222"/></g>` },
+  { key: 'icecream', word: 'גְּלִידָה', cat: 'beach', hold: true, small: true, color: '#ff8fc0', hit: [26, 50],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="8" ry="2.2" fill="rgba(0,0,0,.14)"/><path d="M${x - 10} ${y - 26} L${x + 10} ${y - 26} L${x} ${y} Z" fill="#e0a35a" stroke="#b87420" stroke-width="1"/><path d="M${x - 6} ${y - 25} L${x + 3} ${y - 6} M${x + 6} ${y - 25} L${x - 3} ${y - 6} M${x - 8} ${y - 17} H${x + 8}" stroke="#b87420" stroke-width=".9" fill="none"/><circle cx="${x}" cy="${y - 31}" r="11" fill="${col}"/><circle cx="${x}" cy="${y - 42}" r="9" fill="#fff3c4" stroke="#e6d9a0" stroke-width=".8"/><circle cx="${x + 1}" cy="${y - 50}" r="2.6" fill="#d62839"/></g>` },
+  { key: 'bucket', word: 'דְּלִי', cat: 'beach', small: true, color: '#f39c12', hit: [32, 34], zone: [128, 196],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="14" ry="2.6" fill="rgba(0,0,0,.14)"/><path d="M${x - 14} ${y - 28} H${x + 14} L${x + 10} ${y - 1} H${x - 10} Z" fill="${col}"/><rect x="${x - 15.5}" y="${y - 31}" width="31" height="5" rx="2.4" fill="${tone(col, .78)}"/><path d="M${x - 14} ${y - 30} q14 -16 28 0" stroke="#7a7a7a" stroke-width="1.6" fill="none"/><path d="M${x - 7} ${y - 22} l2 16 M${x + 2} ${y - 22} l1 16" stroke="${tone(col, .8)}" stroke-width="1.4"/></g>` },
+  { key: 'crab', word: 'סַרְטָן', cat: 'beach', small: true, color: '#e8553a', hit: [46, 26], zone: [128, 196],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="19" ry="2.6" fill="rgba(0,0,0,.14)"/>${[-1, 1].map(s => `<path d="M${x + s * 12} ${y - 7} l${s * 8} 4 M${x + s * 11} ${y - 10} l${s * 10} 0 M${x + s * 10} ${y - 13} l${s * 9} -4" stroke="${tone(col, .8)}" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M${x + s * 9} ${y - 17} q${s * 8} -10 ${s * 13} -6 q${s * 2} 5 ${s * -4} 6 q${s * 3} 2 ${s * -4} 5" fill="${col}" stroke="${tone(col, .7)}" stroke-width="1"/>`).join('')}<ellipse cx="${x}" cy="${y - 11}" rx="13" ry="9" fill="${col}"/><circle cx="${x - 4}" cy="${y - 22}" r="3" fill="#fff"/><circle cx="${x + 4}" cy="${y - 22}" r="3" fill="#fff"/><circle cx="${x - 4}" cy="${y - 22}" r="1.3" fill="#222"/><circle cx="${x + 4}" cy="${y - 22}" r="1.3" fill="#222"/><path d="M${x - 4} ${y - 8} q4 3 8 0" stroke="#7a2a18" stroke-width="1.2" fill="none"/></g>` },
+  { key: 'shell', word: 'צֶדֶף', cat: 'beach', small: true, color: '#f7b7c8', hit: [26, 24], zone: [128, 196],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="12" ry="2.2" fill="rgba(0,0,0,.14)"/><path d="M${x} ${y - 1} L${x - 13} ${y - 14} q13 -14 26 0 Z" fill="${col}" stroke="${tone(col, .75)}" stroke-width="1"/><path d="M${x} ${y - 1} L${x - 7} ${y - 17} M${x} ${y - 1} L${x} ${y - 20} M${x} ${y - 1} L${x + 7} ${y - 17}" stroke="${tone(col, .78)}" stroke-width="1.1" fill="none"/><rect x="${x - 4}" y="${y - 1.5}" width="8" height="3" rx="1.4" fill="${tone(col, .7)}"/></g>` },
+  { key: 'kite', word: 'עֲפִיפוֹן', cat: 'beach', wall: true, hold: true, zf: [.3, .48], color: '#e8384f', hit: [36, 70],
+    // body = just the diamond (drawn small above the head of the child who holds it, with a string to the hand)
+    body: (x, y, col) => `<path d="M${x} ${y - 70} L${x + 16} ${y - 48} L${x} ${y - 26} L${x - 16} ${y - 48} Z" fill="${col}" stroke="${tone(col, .7)}" stroke-width="1.2"/><path d="M${x} ${y - 70} L${x} ${y - 26} M${x - 16} ${y - 48} L${x + 16} ${y - 48}" stroke="#fff" stroke-width="1.6" opacity=".9"/><path d="M${x} ${y - 70} L${x + 16} ${y - 48} L${x} ${y - 48} Z" fill="#ffd54a"/><path d="M${x} ${y - 48} L${x - 16} ${y - 48} L${x} ${y - 26} Z" fill="#3aa6e8"/>`,
+    svg: (x, y, col) => `<g><path d="M${x} ${y - 26} Q${x - 8} ${y - 18} ${x + 3} ${y - 12} T${x - 2} ${y - 4} T${x + 2} ${y}" stroke="#555" stroke-width="1.2" fill="none"/><path d="M${x - 4} ${y - 20} l-6 -3 l1 6 Z M${x + 4} ${y - 12} l6 -3 l-1 6 Z" fill="#e8384f"/>${ALL.kite.body(x, y, col)}</g>` },
+  { key: 'popsicle', word: 'קַרְטִיב', cat: 'beach', hold: true, small: true, color: '#ff8a3d', hit: [22, 46],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="8" ry="2" fill="rgba(0,0,0,.14)"/><rect x="${x - 2.6}" y="${y - 14}" width="5.2" height="14" rx="2.4" fill="#e0b97a" stroke="#b8935a" stroke-width=".8"/><rect x="${x - 9}" y="${y - 46}" width="18" height="34" rx="8" fill="${col}"/><rect x="${x - 9}" y="${y - 28}" width="18" height="16" rx="6" fill="#ff5d73"/><path d="M${x - 5} ${y - 41} q-1 6 0 12" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".6" fill="none"/><path d="M${x + 9} ${y - 38} q-4 2 -3 5 q2 3 3 1" fill="#fff" opacity=".0"/></g>` },
+  { key: 'grapes', word: 'עֲנָבִים', cat: 'beach', hold: true, small: true, color: '#7b3fa0', hit: [30, 40],
+    svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="11" ry="2.2" fill="rgba(0,0,0,.14)"/><path d="M${x} ${y - 36} q4 -6 9 -5" stroke="#6b4423" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M${x + 1} ${y - 37} q8 -8 14 -2 q-6 6 -14 2 Z" fill="#4caf50"/>${[[-8, -28], [0, -28], [8, -28], [-4, -20], [4, -20], [-8, -20], [8, -20], [0, -12], [-4, -12], [4, -12], [0, -4]].map(([dx, dy]) => `<circle cx="${x + dx}" cy="${y + dy}" r="5.2" fill="${col}" stroke="${tone(col, .72)}" stroke-width=".8"/><circle cx="${x + dx - 1.6}" cy="${y + dy - 1.8}" r="1.2" fill="#fff" opacity=".55"/>`).join('')}</g>` },
+];
+BEACH_ITEMS.forEach(i => { ALL[i.key] = i; });
+// the beach chair keeps the key "chair" (people sit on it) but is drawn as a deck chair; its word is the same recording
+ALL.chair = Object.assign({}, ALL.chair, { hit: [50, 44], color: '#2b7fd6', paint: false, zone: [128, 196],
+  svg: (x, y, col) => `<g><ellipse cx="${x}" cy="${y}" rx="24" ry="2.8" fill="rgba(0,0,0,.14)"/><path d="M${x - 14} ${y - 3} L${x - 20} ${y - 42} L${x - 10} ${y - 44} L${x - 4} ${y - 14} Z" fill="${col}"/><path d="M${x - 18} ${y - 34} L${x - 8} ${y - 36} M${x - 17} ${y - 24} L${x - 6} ${y - 27}" stroke="#fff" stroke-width="3"/><rect x="${x - 13}" y="${y - 17}" width="32" height="5" rx="2" fill="${col}"/><path d="M${x - 13} ${y - 17} H${x + 19}" stroke="#fff" stroke-width="1.6"/><path d="M${x - 8} ${y - 12} L${x - 15} ${y} M${x + 14} ${y - 12} L${x + 22} ${y}" stroke="#8e5f33" stroke-width="3" stroke-linecap="round"/></g>` });
+// the room: sky, sea (with waves), wet sand, sand
+function floorBg(f) {
+  const sea = Math.round(WALL * .5);
+  let s = `<rect width="${WW}" height="${sea}" fill="#bfe6ff"/><rect y="${sea}" width="${WW}" height="${WALL - sea}" fill="#3fa9e8"/>`;
+  for (let r = 0; r < 4; r++) { const wy = sea + 14 + r * Math.max(10, (WALL - sea - 22) / 3.4); s += `<path d="M0 ${wy} ${Array.from({ length: 16 }, () => 'q9 -5 18 0').join(' ')}" stroke="#8fd2f5" stroke-width="2" fill="none" opacity=".8"/>`; }
+  for (let c = 0; c < 4; c++) s += `<ellipse cx="${34 + c * 76}" cy="${14 + (c % 2) * 18}" rx="22" ry="7" fill="#fff" opacity=".9"/><ellipse cx="${46 + c * 76}" cy="${9 + (c % 2) * 18}" rx="12" ry="6" fill="#fff" opacity=".9"/>`;
+  s += `<rect y="${WALL - 6}" width="${WW}" height="6" fill="#e3c488"/><path d="M0 ${WALL - 4} ${Array.from({ length: 20 }, () => 'q8 -8 16 0').join(' ')} V${WALL} H0 Z" fill="#fff" opacity=".95"/>`;
+  s += `<rect y="${WALL}" width="${WW}" height="${H - WALL}" fill="#f6dfa6"/><rect y="${WALL}" width="${WW}" height="${Math.round((H - WALL) * .09)}" fill="#ead29a"/>`;
+  for (let i = 0; i < 70; i++) { const px = (i * 53 + 17) % WW, py = WALL + 14 + (i * 97) % Math.max(10, H - WALL - 20); s += `<circle cx="${px}" cy="${py}" r="${1 + (i % 3) * .6}" fill="#e2c481" opacity=".8"/>`; }
+  return s + `<rect y="${H - 5}" width="${WW}" height="5" fill="#d9b66f"/>`;
+}
+TABS.furn = { icon: '⛱️', keys: ['umbrella', 'chair', 'towel', 'boat', 'sun'] };
+TABS.food = { icon: '🍉', keys: ['watermelon', 'icecream', 'popsicle', 'grapes'] };
+TABS.things = { icon: '🪣', keys: ['ball', 'kite', 'bucket', 'crab', 'shell'] };
+TABS.people = { icon: '👨‍👩‍👦', keys: ['mom', 'dad', 'kid', 'girl', 'dog', 'cat'] };
+delete TABS.decor;
+// ---------- state ----------
+const KEY = 'houseBeach1';
+const fresh = () => ({ pan: 0, tab: 'furn', open: true, sel: null, next: 1, wall: '#fff1b8', floor: '#d9a066', items: [], task: null, stars: 0, done: [] });   // one wide room; pan = left edge of the screen, in picture units
+let S = fresh();
+try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.items && o.wall) S = Object.assign(fresh(), o); } catch (e) {}
+const save = () => { if (typeof checkTask === 'function') setTimeout(checkTask, 0); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const $ = id => document.getElementById(id);
+const find = id => S.items.find(i => i.id === id) || null;
+const scaleX = () => $('house').clientWidth / W;
+
+// ---------- drawing ----------
+function pose(o) { return o.pose || 'stand'; }
+const sc = o => depth(o.y, ALL[o.k]);
+const vs = o => sc(o) * (o.sz || 1);   // drawn size: depth, and shrunk when it was put inside the cabinet
+function hitBox(o) {
+  const d = ALL[o.k];
+  if (d.person) { const p = pose(o); return p === 'lie' ? [-76 * d.s * 0.9, -22, 78 * d.s * 0.9, 30] : p === 'sit' ? [-22 * d.s, -60 * d.s, 44 * d.s + 12, 60 * d.s] : [-d.hit[0] / 2, -d.hit[1], d.hit[0], d.hit[1] + 3]; }
+  return [-d.hit[0] / 2, -d.hit[1], d.hit[0], d.hit[1] + 3];
+}
+function rank(o, items) {
+  const d = ALL[o.k];
+  let r = d.wall ? -3 : (d.key === 'rug' || d.flat) ? -2 : o.y;
+  if (d.person) r += pose(o) === 'lie' ? 6 : pose(o) === 'sit' ? 3 : 0;
+  if (o.on) { const s = items.find(i => i.id === o.on); if (s) r = rank(s, items) + 0.5; }
+  return r;
+}
+// a dog / cat with a kite: a string from its back up to a small kite
+function petKite(o) { const c = ALL[o.held].color; return `<path d="M${o.x + 8} ${o.y - 32} Q${o.x + 20} ${o.y - 48} ${o.x + 14} ${o.y - 62}" stroke="#444" stroke-width="1" fill="none"/><g transform="translate(${o.x + 14},${o.y - 48}) scale(.55)">${ALL[o.held].body(0, 0, c)}</g>`; }
+function itemSvg(o) {
+  const d = ALL[o.k], s = vs(o), b = hitBox(o);
+  const art = `<g filter="url(#outline)">${d.person ? personSvg(d, o.x, o.y, pose(o), o.color, o.held) : d.svg(o.x, o.y, o.color)}</g>` + (d.pet && o.held && ALL[o.held] && ALL[o.held].body ? petKite(o) : '');
+  const sel = S.sel === o.id;
+  const tx = o.x + (b[0] + b[2]) * s, ty = o.y + b[1] * s;     // top corner of the thing on screen: the floating bin button sits there
+  return `<g class="deco" data-id="${o.id}"><g transform="translate(${o.x},${o.y}) scale(${s}) translate(${-o.x},${-o.y})"><rect x="${o.x + b[0]}" y="${o.y + b[1]}" width="${b[2]}" height="${b[3]}" fill="transparent"/>${art}${sel ? `<rect x="${o.x + b[0] - 2}" y="${o.y + b[1] - 2}" width="${b[2] + 4}" height="${b[3] + 4}" rx="6" fill="none" stroke="#e84393" stroke-width="1.6" stroke-dasharray="4 3" pointer-events="none"/>` : ''}</g></g>`
+    + (sel ? `<g class="binBtn" data-id="${o.id}"><circle cx="${Math.min(WW - 14, tx)}" cy="${Math.max(14, ty)}" r="13" fill="#fff" stroke="#e84393" stroke-width="2"/><text x="${Math.min(WW - 14, tx)}" y="${Math.max(14, ty) + 5.5}" text-anchor="middle" font-size="15">🗑️</text></g>` : '');
+}
+function floorSvg() {
+  const bg = floorBg({ wall: S.wall, floor: S.floor, pattern: 'dots' });
+  const list = S.items.slice().sort((a, b) => rank(a, S.items) - rank(b, S.items));
+  return `<svg viewBox="0 0 ${WW} ${H}" preserveAspectRatio="none">${bg}${list.map(itemSvg).join('')}</svg>`;
+}
+function renderTrack() { layout(); const tr = $('track'); tr.style.width = scaleX() * WW + 'px'; tr.innerHTML = floorSvg(); S.pan = Math.max(0, Math.min(WW - W, S.pan)); setPan(false); renderPill(); renderTray(); }
+function redrawFloor() { $('track').innerHTML = floorSvg(); }
+function setPan(anim) {
+  const tr = $('track'); tr.style.transition = anim ? 'transform .3s ease-out' : 'none';
+  tr.style.transform = `translateX(${-S.pan * scaleX()}px)`;
+  
+  $('goL').style.visibility = S.pan > 1 ? 'visible' : 'hidden'; $('goR').style.visibility = S.pan < WW - W - 1 ? 'visible' : 'hidden';
+}
+function panBy(du) { S.pan = Math.max(0, Math.min(WW - W, S.pan + du)); setPan(true); save(); }
+
+// ---------- the floating bar (tabs + things) and the floating colour pill ----------
+const WALL_COLORS = ['#fde2e4', '#cdeac0', '#bde0fe', '#fff1b8', '#e9d8fd', '#ffd6a5', '#f3f0ea', '#b8e0d2'];
+const FLOOR_COLORS = ['#d9a066', '#b07a4a', '#8b5a3c', '#e8d5b0', '#9aa5b1', '#c9b79c', '#b5d99c', '#f4b6c2'];
+const ITEM_COLORS = ['#e74c3c', '#ff6fb5', '#f39c12', '#f1c40f', '#2ecc71', '#3498db', '#9b59b6', '#ffffff'];
+const sw = (list, cur, attr) => list.map(c => `<button class="swatch ${c === cur ? 'sel' : ''}" style="background:${c}" ${attr}="${c}" aria-label="צבע"></button>`).join('');
+function renderTray() {
+  if (!TABS[S.tab]) S.tab = "furn";
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', S.open && b.dataset.tab === S.tab));
+  S.open = true;   // the tray cannot be hidden (owner)
+  const p = $('tray'); $('sheet').classList.toggle('closed', false);
+  if (S.tab === 'color') {
+    p.innerHTML = `<div class="swrow">🧱 ${sw(WALL_COLORS, S.wall, 'data-w')}</div><div class="swrow">🟫 ${sw(FLOOR_COLORS, S.floor, 'data-fl')}</div><div class="swrow"><button class="stripBtn" id="clr" aria-label="בית חדש">🧹</button></div>`;
+    p.querySelector('#clr').onclick = askClear;
+    p.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { S.wall = b.dataset.w; redrawFloor(); renderTray(); save(); });
+    p.querySelectorAll('[data-fl]').forEach(b => b.onclick = () => { S.floor = b.dataset.fl; redrawFloor(); renderTray(); save(); });
+    return;
+  }
+  p.innerHTML = `<div class="grid">${TABS[S.tab].keys.map(k => { const d = ALL[k], h = d.hit; return `<button class="choice" data-k="${k}" aria-label="פריט"><svg viewBox="${-h[0] / 2 - 6} ${-h[1] - 6} ${h[0] + 12} ${h[1] + 12}"><g filter="url(#outline)">${d.svg(0, 0, d.color)}</g></svg><span class="lbl">${d.word || ''}</span></button>`; }).join('')}</div>`;
+  p.querySelectorAll('.choice').forEach(b => b.addEventListener('pointerdown', e => trayDown(e, b)));
+}
+function renderPill() {
+  const s = $('pill'), o = S.sel && find(S.sel);
+  if (!o) { s.classList.add('hidden'); s.innerHTML = ''; return; }
+  const d = ALL[o.k];
+  s.classList.remove('hidden');
+  s.innerHTML = (o.held ? '<button class="stripBtn" id="drop" aria-label="להוריד מהיד">✋</button>' : '') + '<button class="stripBtn" id="del" aria-label="מחק">🗑️</button>';
+  s.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { o.color = b.dataset.c; redrawFloor(); renderPill(); save(); });
+  $('del').onclick = () => removeItem(o);
+  if ($('drop')) $('drop').onclick = () => { o.held = null; redrawFloor(); renderPill(); save(); };
+}
+
+// ---------- placing, seating, holding ----------
+let audio = null;
+function say(k) { try { if (audio) audio.pause(); audio = new Audio('audio/w_' + k + '.mp3'); audio.play().catch(() => {}); } catch (e) {} }
+function toast(k) { return; /* the word is no longer written when a thing is placed (owner) */ const t = $('toast'); t.textContent = ALL[k].word; t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop'); }
+function followers(o) { return S.items.filter(i => i.on === o.id); }
+function removeItem(o) {
+  followers(o).forEach(i => { i.on = null; if (ALL[i.k].person) i.pose = 'stand'; i.y = Math.max(zoneOf(ALL[i.k])[0], o.y); });
+  S.items = S.items.filter(i => i !== o); S.sel = null; redrawFloor(); renderPill(); save();
+}
+function clampPt(d, x, y) {
+  const z = zoneOf(d);
+  let yy = Math.max(z[0], Math.min(z[1], y));
+  if (!d.wall && !d.person && d.hit[1] <= 72 && d.key !== 'rug' && !d.flat && y < z[0]) {   // above the floor: only where a wall shelf is
+    const sh = S.items.find(i => { const sd = ALL[i.k]; return sd.wall && sd.surfaces && Math.abs(x - i.x) <= sd.surfaces[0].hw * 1.25 && y >= i.y - sd.surfaces[0].dy * 1.25 - 40 && y <= i.y + 4; });
+    if (sh) yy = Math.max(sh.y - 14, Math.min(sh.y + 4, y));
+  }
+  const hw = Math.max(10, d.hit[0] / 2 * depth(yy, d));
+  return { x: Math.max(hw + 2, Math.min(WW - hw - 2, x)), y: yy };
+}
+const FURNITURE = ['table', 'chair', 'sofa', 'bed', 'cabinet'];
+const shelvable = o => { const d = ALL[o.k]; return !d.wall && !d.person && o.k !== 'rug' && !d.flat && !FURNITURE.includes(o.k); };
+// the cabinet shelf under the finger: the lowest board that is below the finger (the space above a board belongs to it); below the bottom board = the bottom shelf
+function shelfAt(fx, fy, o, others) {
+  if (!shelvable(o)) return null;
+  for (const i of others) {
+    const d = ALL[i.k]; if (!d.surfaces || !d.surfaces[0].pick) continue;
+    const k = sc(i);
+    if (Math.abs(fx - i.x) > d.hit[0] / 2 * k || fy < i.y - d.hit[1] * k || fy > i.y + 6 * k) continue;
+    const list = d.surfaces.map((s, n) => ({ s, n, sy: i.y - s.dy * k })).sort((a, b) => a.sy - b.sy);   // top shelf first
+    const pick = list.find(e => e.sy >= fy - 2 * k) || list[list.length - 1];
+    return { i, s: pick.s, n: pick.n, sy: pick.sy, k };
+  }
+  return null;
+}
+function putOnShelf(o, pick, others) {
+  const d = ALL[o.k];
+  o.on = pick.i.id; o.y = pick.sy;
+  const used = others.filter(x => x.on === pick.i.id && Math.abs(x.y - pick.sy) < 3).reduce((a, x) => a + ALL[x.k].hit[0] * (x.sz || 1), 0);
+  o.sz = Math.max(.35, Math.min(1, pick.s.fit / d.hit[1], pick.s.fw / d.hit[0], (pick.s.fw - used) / d.hit[0]));
+}
+// while dragging over the cabinet: a pink glow shows which shelf the thing will go on
+function shelfHint(svg, k, fx, fy, self) {
+  const old = svg.querySelector('#shelfHint'); if (old) old.remove();
+  if (!svg || fx == null) return;
+  const probe = { k, x: fx, y: fy, id: self ? self.id : -1 };
+  const pick = shelfAt(fx, fy, probe, S.items.filter(i => !self || i.id !== self.id));
+  if (!pick) return;
+  const w = pick.s.fw * pick.k, h = pick.s.fit * pick.k * 1.05;
+  svg.insertAdjacentHTML('beforeend', `<rect id="shelfHint" x="${pick.i.x - w / 2}" y="${pick.sy - h}" width="${w}" height="${h}" rx="4" fill="#e84393" fill-opacity=".22" stroke="#e84393" stroke-width="1.6" stroke-dasharray="4 3" pointer-events="none"/>`);
+}
+// after a drop / move: decide what a thing is standing on (a table, a seat or a bed) or holding
+function settle(o) {
+  const d = ALL[o.k], others = S.items.filter(i => i !== o);
+  o.on = null; o.sz = 1;
+  // beach: a person or a pet dropped on the boat (the finger is over it) rides in it
+  if ((d.person || d.pet) && ALL.boat) {
+    const fp = o.fp || { x: o.x, y: o.y };
+    const bt = others.find(i => i.k === 'boat' && Math.abs(fp.x - i.x) <= 56 && fp.y >= i.y - 92 && fp.y <= i.y + 16);
+    if (bt) {
+      const k = sc(bt), n = others.filter(i => i.on === bt.id).length, slot = [16, -4, -24, -40][n % 4];
+      o.on = bt.id; o.x = bt.x + slot * k / 1.25; o.sz = d.person ? .9 : .85;
+      if (d.person) { o.pose = 'sit'; o.y = bt.y - (22.7 - 17 * d.s * depth(bt.y, d) * o.sz); } else { o.y = bt.y - 21; }
+      return o;
+    }
+  }
+  if (d.person) {
+    o.pose = 'stand';
+    let best = null, bd = 1e9;
+    others.forEach(i => { const s = ALL[i.k]; if (!s.seat) return; const k = sc(i), dx = Math.abs(o.x - i.x), dy = o.y - i.y; if (dx <= s.hit[0] / 2 * k && dy >= -30 * k && dy <= 12 * k && dx + Math.abs(dy) < bd) { best = i; bd = dx + Math.abs(dy); } });
+    if (best) { const s = ALL[best.k], k = sc(best); o.on = best.id; o.pose = s.seat[1]; o.x = o.pose === 'lie' ? best.x + (s.seat[2] == null ? 34 : s.seat[2]) * k : best.x; o.y = o.pose === 'lie' ? best.y - (s.seat[3] == null ? 25 : s.seat[3]) * k : best.y + s.seat[0] * k; }
+    return o;
+  }
+  // a dog or cat dropped on a sofa, a chair or a bed settles on the seat / mattress
+  if (d.pet) {
+    const PET_Y = { sofa: -22, chair: -19, bed: -27, towel: -6 };
+    let best = null, bd = 1e9;
+    others.forEach(i => { if (!(i.k in PET_Y)) return; const s = ALL[i.k], k = sc(i), dx = Math.abs(o.x - i.x), dy = o.y - i.y; if (dx <= s.hit[0] / 2 * k && dy >= -40 * k && dy <= 12 * k && dx + Math.abs(dy) < bd) { best = i; bd = dx + Math.abs(dy); } });
+    if (best) { const k = sc(best); o.on = best.id; o.sz = best.k === 'chair' ? .7 : .85; o.x = best.x + (best.k === 'bed' || best.k === 'towel' ? 12 * k : 0); o.y = best.y + PET_Y[best.k] * k; return o; }
+  }
+  // things stand on a table top, or on the shelf the child's finger is at (cabinet); on a shelf what does not fit is shrunk
+  if (shelvable(o)) {
+    const fp = o.fp || { x: o.x, y: o.y }, pick = shelfAt(fp.x, fp.y, o, others);
+    if (pick) { putOnShelf(o, pick, others); return o; }
+    let best = null, bd = 1e9;
+    others.forEach(i => (ALL[i.k].surfaces || []).forEach(s => {
+      if (s.pick) return;
+      const k = sc(i), sy = i.y - s.dy * k;
+      if ((s.maxH && d.hit[1] > s.maxH) || Math.abs(o.x - i.x) > s.hw * k || o.y < sy - 14 * k || o.y > sy + s.low * k) return;
+      if (Math.abs(o.y - sy) < bd) { bd = Math.abs(o.y - sy); best = { i, sy }; }
+    }));
+    if (best) { o.on = best.i.id; o.y = best.sy; }
+  }
+  return o;
+}
+function holderAt(x, y, selfId, pad, key) {
+  pad = pad || 0;   // pad: the finger is the aim (the item itself may have been pushed down to the sand): a bit more forgiving
+  return S.items.find(i => { const k = sc(i); if (i.id === selfId) return false; if (ALL[i.k].pet) return !!(key && ALL[key].body) && Math.abs(x - i.x) < 30 * k * (i.sz || 1) + pad && y > i.y - 48 * k - pad && y < i.y + 6 * k + pad; if (!ALL[i.k].person) return false; const s = ALL[i.k].s; if (pose(i) === 'lie') return Math.abs(x - i.x) < 70 * s * k + pad && y > i.y - 40 * s * k - pad && y < i.y + 8 * k + pad;   // lying on a bed: she holds it on her chest
+    return Math.abs(x - i.x) < 24 * k + pad && y > i.y - 70 * s * k - pad && y < i.y + 6 * k + pad; });
+}
+function addItem(k, pt, fp) {
+  const d = ALL[k], c = clampPt(d, pt.x, pt.y);
+  if (d.hold) { const h = holderAt(c.x, c.y, null, 0, k) || (fp && holderAt(fp.x, fp.y, null, 12, k)); if (h) { h.held = k; say(k); toast(k); S.sel = h.id; redrawFloor(); renderPill(); save(); return; } }
+  const o = settle({ id: S.next++, k, x: c.x, y: c.y, color: d.color, pose: 'stand', held: null, on: null, fp: fp || null }); delete o.fp;
+  S.items.push(o); S.sel = o.id; say(k); toast(k); redrawFloor(); renderPill(); save();
+}
+
+// ---------- dragging from the bar ----------
+function trayDown(e, btn) {
+  e.preventDefault();
+  const k = btn.dataset.k, sx = e.clientX, sy = e.clientY; let ghost = null, moved = false;
+  const mv = ev => {
+    if (!moved && ev.pointerType === 'touch' && Math.abs(ev.clientX - sx) > Math.abs(ev.clientY - sy) && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) return;   // sideways = scroll the list
+    if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) { $('sheet').classList.add('dragging'); moved = true; ghost = document.createElement('div'); ghost.className = 'ghost'; const d = ALL[k], h = d.hit; ghost.innerHTML = `<svg viewBox="${-h[0] / 2 - 6} ${-h[1] - 6} ${h[0] + 12} ${h[1] + 12}"><g filter="url(#outline)">${d.svg(0, 0, d.color)}</g></svg>`; document.body.appendChild(ghost); btn.classList.add('lift'); }
+    if (ghost) { ghost.style.left = ev.clientX + 'px'; ghost.style.top = (ev.clientY - 30) + 'px'; const sv = $('track').firstElementChild, r = sv.getBoundingClientRect(); shelfHint(sv, k, (ev.clientX - r.left) / r.width * WW, (ev.clientY - r.top) / r.height * H, null); }
+  };
+  const up = ev => {
+    window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+    btn.classList.remove('lift'); $('sheet').classList.remove('dragging'); if (ghost) ghost.remove();
+    if (ev.type === 'pointercancel' && !moved) return;
+    const svg = $('track').firstElementChild, r = svg.getBoundingClientRect(), hr = $('house').getBoundingClientRect(), d = ALL[k];
+    const oldHint = svg.querySelector('#shelfHint'); if (oldHint) oldHint.remove();
+    if (!moved) { say(k); btn.classList.add('nudge');   /* a tap does not bring the thing in: it must be dragged */ setTimeout(() => btn.classList.remove('nudge'), 400); return; }
+    if (ev.type === 'pointercancel' || ev.clientX < hr.left || ev.clientX > hr.right || ev.clientY < r.top || ev.clientY > r.bottom - 8) return;
+    addItem(k, { x: (ev.clientX - r.left) / r.width * WW, y: (ev.clientY - 30 - r.top) / r.height * H + 24 }, { x: (ev.clientX - r.left) / r.width * WW, y: (ev.clientY - r.top) / r.height * H });
+  };
+  window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+}
+
+// ---------- in the house: move a thing (drag it to the bin to delete), or swipe between floors ----------
+let drag = null;
+function svgPt(svg, e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+const overBin = e => { const r = $('bin').getBoundingClientRect(); return e.clientX > r.left - 14 && e.clientX < r.right + 14 && e.clientY > r.top - 14 && e.clientY < r.bottom + 14; };
+$('house').addEventListener('pointerdown', e => {
+  if (e.target.closest('.floating')) return;
+  if (drag) return;
+  const bin = e.target.closest('.binBtn');
+  if (bin) { const o = find(+bin.dataset.id); if (o) removeItem(o); e.preventDefault(); return; }
+  const g = e.target.closest('.deco');
+  if (g) {
+    const o = find(+g.dataset.id), svg = g.ownerSVGElement, pt = svgPt(svg, e);
+    drag = { kind: 'item', o, g, svg, id: e.pointerId, sx: e.clientX, sy: e.clientY, dx: pt.x - o.x, dy: pt.y - o.y, x0: o.x, y0: o.y, moved: false, fol: followers(o).map(f => ({ f, g: svg.querySelector(`.deco[data-id="${f.id}"]`), x0: f.x, y0: f.y })) };
+  } else drag = { kind: 'swipe', id: e.pointerId, sx: e.clientX, sy: e.clientY, pan0: S.pan, tap: true };
+  e.preventDefault();
+});
+window.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const mvd = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy);
+  if (drag.kind === 'item') {
+    if (!drag.moved && mvd < 6) return;
+    if (!drag.moved) { drag.moved = true; drag.svg.appendChild(drag.g); drag.g.classList.add('dragging'); $('bin').classList.add('show'); const b = drag.svg.querySelector('.binBtn'); if (b) b.remove(); }
+    const pt = svgPt(drag.svg, e), d = ALL[drag.o.k], c = clampPt(d, pt.x - drag.dx, pt.y - drag.dy);
+    drag.o.x = c.x; drag.o.y = c.y; drag.fp = { x: pt.x, y: pt.y };
+    shelfHint(drag.svg, drag.o.k, pt.x, pt.y, drag.o);
+    const tf = `translate(${c.x - drag.x0},${c.y - drag.y0})`;
+    drag.g.setAttribute('transform', tf);
+    drag.fol.forEach(f => { if (f.g) f.g.setAttribute('transform', tf); });
+    $('bin').classList.toggle('over', overBin(e));
+  } else {
+    if (mvd > 6) drag.tap = false;
+    S.pan = Math.max(0, Math.min(WW - W, drag.pan0 - (e.clientX - drag.sx) / scaleX())); setPan(false);
+  }
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d0 = drag; drag = null;
+  if (d0.kind === 'item') {
+    const o = d0.o, inBin = e.type !== 'pointercancel' && overBin(e); $('bin').classList.remove('show', 'over');
+    if (!d0.moved) { S.sel = S.sel === o.id ? null : o.id; redrawFloor(); renderPill(); return; }
+    if (inBin) { o.x = d0.x0; o.y = d0.y0; removeItem(o); return; }   // things that were on it fall to the floor where it stood
+    d0.fol.forEach(f => { f.f.x = f.x0 + (o.x - d0.x0); f.f.y = f.y0 + (o.y - d0.y0); });
+    const d = ALL[o.k];
+    if (d.hold) { const h = holderAt(o.x, o.y, o.id, 0, o.k) || (d0.fp && holderAt(d0.fp.x, d0.fp.y, o.id, 12, o.k)); if (h) { h.held = o.k; S.items = S.items.filter(i => i !== o); S.sel = h.id; say(o.k); redrawFloor(); renderPill(); save(); return; } }
+    o.fp = d0.fp || null; settle(o); delete o.fp; S.sel = o.id; redrawFloor(); renderPill(); save();
+  } else {
+    if (d0.tap) { if (S.sel) { S.sel = null; redrawFloor(); renderPill(); } return; }
+    save();
+  }
+}
+window.addEventListener('pointerup', endDrag); window.addEventListener('pointercancel', endDrag);
+$('goL').onclick = () => panBy(-230); $('goR').onclick = () => panBy(230);
+// the handle: tap = open/close, drag = slide the sheet down/up
+(function () {
+  const g = $('grab'), sh = $('sheet'); let st = null;
+  g.addEventListener('pointerdown', e => { st = { y: e.clientY, moved: false, id: e.pointerId, h: sh.getBoundingClientRect().height - 34, open: S.open }; g.setPointerCapture(e.pointerId); e.preventDefault(); });
+  g.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.id) return;
+    const dy = e.clientY - st.y; if (Math.abs(dy) > 6) st.moved = true; if (!st.moved) return;
+    sh.classList.add('moving'); const off = Math.max(0, Math.min(st.h, (st.open ? 0 : st.h) + dy)); sh.style.transform = `translateY(${off}px)`; st.off = off;
+  });
+  const end = e => {
+    if (!st || e.pointerId !== st.id) return;
+    sh.classList.remove('moving'); sh.style.transform = '';
+    S.open = st.moved ? st.off < st.h / 2 : !S.open; st = null; renderTray(); save();
+  };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+})();
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.open = true; renderTray(); save(); });
+// "clear": always asks first (an in-page dialog, so it also works inside the app's WebView)
+function askClear() { $('confirm').classList.remove('hidden'); }
+function doClear() { const keepTab = S.tab, keep = { task: S.task, stars: S.stars, done: S.done }; S = fresh(); S.tab = keepTab; Object.assign(S, keep); /* clearing the room keeps the tasks and stars */ $('confirm').classList.add('hidden'); renderTrack(); save(); }
+$('cleanBtn').onclick = askClear; $('yes').onclick = doClear; $('no').onclick = () => $('confirm').classList.add('hidden');
+$('confirm').addEventListener('pointerdown', e => { if (e.target === $('confirm')) $('confirm').classList.add('hidden'); });
+
+window.addEventListener('resize', () => { if (!drag) renderTrack(); });
+renderTrack();
+// ---- reading tasks (beach): the sentences are Claude's proposal, not approved ----
+const TASKS = [
+  ['תְּנוּ גְּלִידָה לַיֶּלֶד', "has('kid','icecream')"],
+  ['הוֹשִׁיבוּ אֶת אִמָּא עַל הַכִּסֵּא', "sit('mom','chair')"],
+  ['הַשְׁכִּיבוּ אֶת אַבָּא עַל הַמַּגֶּבֶת', "lie('dad','towel')"],
+  ['תְּנוּ אֲבַטִּיחַ לַיַּלְדָּה', "has('girl','watermelon')"],
+  ['שִׂימוּ סִירָה בַּיָּם', "exists('boat')"],
+  ['שִׂימוּ שִׁמְשִׁיָּה עַל הַחוֹל', "exists('umbrella')"],
+  ['תְּנוּ כַּדּוּר לְאַבָּא', "has('dad','ball')"],
+  ['הוֹשִׁיבוּ אֶת הַיֶּלֶד עַל הַכִּסֵּא', "sit('kid','chair')"],
+  ['שִׂימוּ סַרְטָן עַל הַחוֹל', "exists('crab')"],
+  ['תְּנוּ גְּלִידָה לְאִמָּא', "has('mom','icecream')"],
+  ['הַשְׁכִּיבוּ אֶת הַיַּלְדָּה עַל הַמַּגֶּבֶת', "lie('girl','towel')"],
+  ['תְּנוּ אֲבַטִּיחַ לְאַבָּא', "has('dad','watermelon')"],
+  ['שִׂימוּ עֲפִיפוֹן בַּשָּׁמַיִם', "exists('kite')"],
+  ['תְּנוּ קַרְטִיב לַיַּלְדָּה', "has('girl','popsicle')"],
+  ['תְּנוּ עֲנָבִים לַיֶּלֶד', "has('kid','grapes')"],
+  ['הוֹשִׁיבוּ אֶת הַיַּלְדָּה בַּסִּירָה', "sit('girl','boat')"],
+  ['שִׂימוּ אֶת הַכֶּלֶב בַּסִּירָה', "ob('dog','boat')"],
+  ['תְּנוּ עֲפִיפוֹן לַיֶּלֶד', "has('kid','kite')"],
+  ['תְּנוּ עֲפִיפוֹן לַכֶּלֶב', "has('dog','kite')"],
+];
+const TASK_AUDIO = 'bt_';
+const SCENE = 'beach';
+
+// ---- reading tasks: a sentence is written at the top; the child reads it and does it ----
+const ob = (a, b) => () => S.items.some(i => i.k === a && i.on && (S.items.find(j => j.id === i.on) || {}).k === b);
+const sit = (a, b) => () => S.items.some(i => i.k === a && i.pose === 'sit' && i.on && (S.items.find(j => j.id === i.on) || {}).k === b);
+const lie = (a, b) => () => S.items.some(i => i.k === a && i.pose === 'lie' && i.on && (S.items.find(j => j.id === i.on) || {}).k === b);
+const exists = a => () => S.items.some(i => i.k === a);
+const has = (a, b) => () => S.items.some(i => i.k === a && i.held === b);
+let taskBusy = false;
+// praise words (Claude's proposal): said and written at random, never the same one twice in a row
+const PRAISE = [['כָּל הַכָּבוֹד!', 'p_good'], ['מְעֻלֶּה!', 'p_great'], ['נֶהְדָּר!', 'p_nehedar'], ['מַדְהִים!', 'p_amazing'], ['טוֹב מְאֹד!', 'p_verygood'], ['יָפֶה מְאֹד!', 'p_verynice'], ['מֻשְׁלָם!', 'p_perfect']];
+let lastPraise = -1;
+function taskSay() { if (S.task == null) return; try { if (audio) audio.pause(); audio = new Audio('audio/' + TASK_AUDIO + S.task + '.mp3'); audio.play().catch(() => {}); } catch (e) {} }
+function showTask(sayIt) {
+  if (S.task == null) { nextTask(); return; }
+  const box = $('task'); box.classList.remove('done');
+  $('taskText').textContent = S.task == null ? '' : TASKS[S.task][0]; $('taskStars').textContent = S.stars ? '⭐ ' + S.stars : '';
+  document.body.classList.add('tasks'); 
+}
+// Any task counts the moment its condition becomes true, not only the one shown (the child may do another one first). S.done = tasks already starred.
+S.done = S.done || [];
+const isDone = k => S.done.includes(k);
+function nextTask() {                      // the next task (after the shown one) that has not been done
+  if (S.done.length >= TASKS.length) S.done = TASKS.map((t, k) => k).filter(k => TASKS[k][2]());   // a new round: the ones that are true right now do not count again
+  const start = S.task == null ? -1 : S.task;
+  S.task = null;
+  for (let n = 1; n <= TASKS.length; n++) { const k = (start + n + TASKS.length) % TASKS.length; if (!isDone(k) && !TASKS[k][2]()) { S.task = k; break; } }
+  if (S.task == null) { S.task = (start + 1) % TASKS.length; }
+  taskBusy = false; showTask(true); save();
+}
+function checkTask() {
+  if (taskBusy) return;
+  let t = S.task != null && !isDone(S.task) && TASKS[S.task][2]() ? S.task : TASKS.findIndex((x, k) => !isDone(k) && x[2]());
+  if (t < 0) return;
+  taskBusy = true; S.done.push(t); S.stars = (S.stars || 0) + 1;
+  const box = $('task'); box.classList.add('done'); let pi; do { pi = Math.floor(Math.random() * PRAISE.length); } while (pi === lastPraise); lastPraise = pi; $('taskText').textContent = PRAISE[pi][0]; $('taskStars').textContent = '⭐ ' + S.stars;
+  try { if (audio) audio.pause(); audio = new Audio('audio/' + PRAISE[pi][1] + '.mp3'); audio.play().catch(() => {}); } catch (e) {}
+  try { parent.postMessage({ house: 'star', stars: S.stars, scene: SCENE }, '*'); } catch (e) {}   // inside the app: counts towards finishing the stage
+  save();
+  setTimeout(() => { if (t === S.task) nextTask(); else { taskBusy = false; showTask(false); checkTask(); } }, 2200);   // back to the shown task (or on, if that was it)
+}
+TASKS.forEach(t => { t[2] = eval(t[1]); });
+$('homeBtn').onclick = () => { try { parent.postMessage({ house: 'home', scene: SCENE }, '*'); } catch (e) {} };   // inside the app: back to the home screen
+$('taskSay').onclick = taskSay; $('helpBtn').onclick = taskSay; $('taskSkip').onclick = () => { taskBusy = true; nextTask(); };
+$('task').addEventListener('pointerdown', e => e.stopPropagation());
+if (S.task == null || S.task >= TASKS.length) { S.task = null; nextTask(); } else showTask(false);
+</script>
+</body>
+</html>

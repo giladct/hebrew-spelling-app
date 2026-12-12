@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>לומדים לקרוא עברית</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
   <div id="app">
@@ -99,21 +99,6 @@
       <button id="camelNextBtn" class="hidden">חֲזָרָה לַבַּיִת ←</button>
     </div>
 
-    <div id="sentenceScreen" class="hidden">
-      <header>
-        <button id="sentHomeBtn">🏠 בַּיִת</button>
-        <div id="sentTitle"></div>
-      </header>
-      <main id="sentMain">
-        <div id="sentPic"></div>
-        <p id="sentInstruction">סַדְּרוּ אֶת הַמִּלִּים לְמִשְׁפָּט</p>
-        <div id="sentSlots"></div>
-        <div id="sentTray"></div>
-        <div id="sentFeedback"></div>
-      </main>
-      <button id="sentNextBtn" class="hidden">הַבָּא ←</button>
-    </div>
-
     <div id="memScreen" class="hidden">
       <header>
         <button id="memHomeBtn">🏠 בַּיִת</button>
@@ -169,6 +154,8 @@
       </main>
     </div>
 
+    <div id="houseScreen" class="hidden"><iframe id="houseFrame" title="בית בובות" allow="autoplay"></iframe></div>
+
     <div id="xwScreen" class="hidden">
       <header>
         <button id="xwHomeBtn">🏠 בַּיִת</button>
@@ -223,6 +210,6 @@
   </div>
 
   <script src="audio/tiles.js?v=4"></script>
-  <script src="app.js?v=71"></script>
+  <script src="app.js?v=77"></script>
 </body>
 </html>
